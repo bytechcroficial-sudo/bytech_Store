@@ -40,6 +40,13 @@
   let searchTimer;
   let visibleLimit = PRODUCTS_PER_PAGE;
   let productViewMode = safeStorageGet(PRODUCT_VIEW_KEY) === "list" ? "list" : "grid";
+  const DEFAULT_HOMEPAGE_LAYOUT = {
+    promotions: { enabled: true, eyebrow: "OPORTUNIDADES BYTECH", title: "Promociones", accent: "destacadas.", subtitle: "Precios especiales en productos seleccionados.", product_ids: [] },
+    custom: { enabled: false, type: "products", eyebrow: "BYTECH", title: "Una selección", accent: "especial.", subtitle: "", body: "", product_ids: [], link_text: "", link_url: "" },
+    brands: { enabled: true, eyebrow: "MARCAS DISPONIBLES", title: "Marcas", accent: "seleccionadas.", subtitle: "Una selección de marcas disponibles en Bytech.", brand_names: [], max_items: 6 }
+  };
+  let homepageLayout = JSON.parse(JSON.stringify(DEFAULT_HOMEPAGE_LAYOUT));
+  let homepageLayoutConfigured = false;
   const productSearchIndex = new WeakMap();
 
   const elements = {
@@ -106,6 +113,7 @@
       supabaseClient = window.getBytechSupabase();
       await window.loadBytechBranding?.(supabaseClient);
       await loadSocialLinks();
+      await loadHomepageLayout();
       const { data, error } = await supabaseClient
         .from("products")
         .select("id, slug, title, brand, parent_category, category, price, normal_price, discount_price, discount_percentage, stock, status, badge, subtitle, description, image, images, gallery_base, whatsapp_text, features, created_at")
@@ -236,6 +244,27 @@
   }
 
   function normalizeCategory(value) { return normalizeSearchText(value); }
+  async function loadHomepageLayout() {
+    homepageLayout = JSON.parse(JSON.stringify(DEFAULT_HOMEPAGE_LAYOUT));
+    homepageLayoutConfigured = false;
+    try {
+      const { data, error } = await supabaseClient.from("store_settings")
+        .select("value").eq("key", "homepage_layout").maybeSingle();
+      if (error) throw error;
+      if (!data?.value) return;
+      const saved = JSON.parse(data.value);
+      if (!saved || typeof saved !== "object") return;
+      homepageLayoutConfigured = true;
+      ["promotions", "custom", "brands"].forEach(key => {
+        if (saved[key] && typeof saved[key] === "object") {
+          homepageLayout[key] = { ...homepageLayout[key], ...saved[key] };
+        }
+      });
+    } catch (error) {
+      console.warn("No se pudo cargar la personalización de la página principal; se usarán los valores predeterminados.", error);
+    }
+  }
+
   function normalizeSearchText(value) {
     return String(value || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLocaleLowerCase("es")
       .replace(/[^a-z0-9]+/g, " ").trim().replace(/\s+/g, " ");
@@ -323,20 +352,28 @@
       if (!grouped.has(parent)) grouped.set(parent, new Set());
       if (subcategory) grouped.get(parent).add(subcategory);
     });
-    if (!grouped.size) {
+    const groups = [...grouped.entries()].filter(([parent]) => normalizeSearchText(parent) !== "general");
+    const general = grouped.get("General") || [...grouped.entries()].find(([parent]) => normalizeSearchText(parent) === "general")?.[1];
+    if (general?.size) groups.push(["", general]);
+    if (!groups.length) {
       panel.appendChild(textElement("span", "category-menu-empty", "Pronto agregaremos categorías."));
       return;
     }
-    [...grouped.entries()].sort((a, b) => categoryLabel(a[0]).localeCompare(categoryLabel(b[0]), "es")).forEach(([parent, subcategories]) => {
+    groups.sort((a, b) => categoryLabel(a[0] || "").localeCompare(categoryLabel(b[0] || ""), "es"));
+    groups.forEach(([parent, subcategories]) => {
       const group = document.createElement("div");
       group.className = "category-menu-group";
-      const parentLink = textElement("a", "category-menu-link category-menu-parent", categoryLabel(parent));
-      parentLink.href = `category.html?category=${encodeURIComponent(parent)}`;
-      parentLink.setAttribute("role", "menuitem");
-      group.appendChild(parentLink);
+      if (parent) {
+        const parentLink = textElement("a", "category-menu-link category-menu-parent", categoryLabel(parent));
+        parentLink.href = `category.html?category=${encodeURIComponent(parent)}`;
+        parentLink.setAttribute("role", "menuitem");
+        group.appendChild(parentLink);
+      }
       [...subcategories].sort((a, b) => categoryLabel(a).localeCompare(categoryLabel(b), "es")).forEach(subcategory => {
-        const link = textElement("a", "category-menu-sublink", categoryLabel(subcategory));
-        link.href = `category.html?category=${encodeURIComponent(parent)}&subcategory=${encodeURIComponent(subcategory)}`;
+        const link = textElement("a", parent ? "category-menu-sublink" : "category-menu-link", categoryLabel(subcategory));
+        link.href = parent
+          ? `category.html?category=${encodeURIComponent(parent)}&subcategory=${encodeURIComponent(subcategory)}`
+          : `category.html?category=General&subcategory=${encodeURIComponent(subcategory)}`;
         link.setAttribute("role", "menuitem");
         group.appendChild(link);
       });
@@ -356,103 +393,133 @@
     return "B.";
   }
 
+  function applyHomeHeading(prefix, config) {
+    const eyebrow = $( `${prefix}Eyebrow` );
+    const title = $( `${prefix}Title` );
+    const accent = $( `${prefix}Accent` );
+    const subtitle = $( `${prefix}Subtitle` );
+    if (eyebrow) eyebrow.textContent = String(config.eyebrow || "BYTECH");
+    if (title) {
+      const titleText = String(config.title || "");
+      if (accent && accent.parentElement === title) {
+        const textNode = [...title.childNodes].find(node => node.nodeType === Node.TEXT_NODE);
+        if (textNode) textNode.nodeValue = `${titleText} `;
+        else title.insertBefore(document.createTextNode(`${titleText} `), accent);
+      } else title.textContent = titleText;
+    }
+    if (accent) accent.textContent = String(config.accent || "");
+    if (subtitle) {
+      subtitle.textContent = String(config.subtitle || "");
+      subtitle.hidden = !String(config.subtitle || "").trim();
+    }
+  }
+
   function renderHomeShowcases() {
     if (document.body?.dataset.page !== "home") return;
 
-    const categoryGrid = $("homeCategoryGrid");
-    if (categoryGrid) {
-      categoryGrid.replaceChildren();
-      const grouped = new Map();
-      products.forEach(product => {
-        const parent = String(product.parent_category || "General").trim() || "General";
-        const sub = String(product.category || "").trim();
-        if (!grouped.has(parent)) grouped.set(parent, new Map());
-        if (sub) grouped.get(parent).set(sub, (grouped.get(parent).get(sub) || 0) + 1);
-      });
-      [...grouped.entries()].sort((a, b) => categoryLabel(a[0]).localeCompare(categoryLabel(b[0]), "es")).forEach(([parent, subcategories]) => {
-        const card = document.createElement("article");
-        card.className = "home-category-card";
-        const top = document.createElement("div");
-        top.className = "home-category-card-top";
-        const icon = textElement("span", "home-category-icon", categoryGlyph(parent));
-        icon.setAttribute("aria-hidden", "true");
-        const copy = document.createElement("div");
-        copy.className = "home-category-copy";
-        const heading = textElement("a", "home-category-main-link", categoryLabel(parent));
-        heading.href = `category.html?category=${encodeURIComponent(parent)}`;
-        copy.append(heading, textElement("small", "", `${[...subcategories.values()].reduce((sum, value) => sum + value, 0)} productos`));
-        const arrow = textElement("a", "home-category-arrow", "↗");
-        arrow.href = `category.html?category=${encodeURIComponent(parent)}`;
-        arrow.setAttribute("aria-label", `Explorar ${categoryLabel(parent)}`);
-        top.append(icon, copy, arrow);
-        card.appendChild(top);
-        if (subcategories.size) {
-          const chips = document.createElement("div");
-          chips.className = "home-subcategory-links";
-          [...subcategories.entries()].sort((a, b) => categoryLabel(a[0]).localeCompare(categoryLabel(b[0]), "es")).forEach(([subcategory, count]) => {
-            const chip = textElement("a", "home-subcategory-link", `${categoryLabel(subcategory)} · ${count}`);
-            chip.href = `category.html?category=${encodeURIComponent(parent)}&subcategory=${encodeURIComponent(subcategory)}`;
-            chips.appendChild(chip);
-          });
-          card.appendChild(chips);
-        }
-        categoryGrid.appendChild(card);
-      });
-      if (!grouped.size) categoryGrid.appendChild(textElement("p", "home-category-loading", "Pronto agregaremos nuevas categorías."));
-    }
+    const promoConfig = homepageLayout.promotions || DEFAULT_HOMEPAGE_LAYOUT.promotions;
+    const customConfig = homepageLayout.custom || DEFAULT_HOMEPAGE_LAYOUT.custom;
+    const brandConfig = homepageLayout.brands || DEFAULT_HOMEPAGE_LAYOUT.brands;
+
+    // The default umbrella category is intentionally omitted from the storefront.
+    const categorySection = $("explorar-categorias");
+    if (categorySection) categorySection.remove();
 
     const offers = products.filter(product => pricingFor(product).hasDiscount)
       .sort((a, b) => pricingFor(b).percentage - pricingFor(a).percentage || currentPrice(a) - currentPrice(b));
+    const selectedOffers = Array.isArray(promoConfig.product_ids) && promoConfig.product_ids.length
+      ? promoConfig.product_ids.map(id => products.find(product => String(product.id) === String(id))).filter(product => product && pricingFor(product).hasDiscount)
+      : (homepageLayoutConfigured ? offers.slice(0, 4) : offers.slice(0, 4));
     const offersSection = $("ofertas");
     const offersGrid = $("homeOffersGrid");
     const heroOffersLink = document.querySelector(".hero-offers-link");
-    if (heroOffersLink) heroOffersLink.hidden = offers.length === 0;
+    const showOffers = promoConfig.enabled !== false && selectedOffers.length > 0;
+    if (heroOffersLink) heroOffersLink.hidden = !showOffers;
     if (offersSection && offersGrid) {
-      offersSection.hidden = offers.length === 0;
+      offersSection.hidden = !showOffers;
+      applyHomeHeading("homeOffers", promoConfig);
       offersGrid.replaceChildren();
-      offers.slice(0, 4).forEach(product => offersGrid.appendChild(createProductCard(product)));
+      selectedOffers.slice(0, 8).forEach(product => offersGrid.appendChild(createProductCard(product)));
     }
 
-    const newSection = $("novedades");
-    const newGrid = $("homeNewGrid");
-    if (newSection && newGrid) {
-      const newest = [...products].sort((a, b) => {
-        const aDate = Date.parse(a.created_at || "") || 0;
-        const bDate = Date.parse(b.created_at || "") || 0;
-        return bDate - aDate || String(a.title || "").localeCompare(String(b.title || ""), "es");
-      }).slice(0, 4);
-      newSection.hidden = newest.length === 0;
-      newGrid.replaceChildren();
-      newest.forEach(product => newGrid.appendChild(createProductCard(product)));
+    const customSection = $("homeCustomSection");
+    const customGrid = $("homeCustomGrid");
+    const customBody = $("homeCustomBody");
+    const customLink = $("homeCustomLink");
+    const customIsProducts = customConfig.type !== "text";
+    const customProducts = Array.isArray(customConfig.product_ids)
+      ? customConfig.product_ids.map(id => products.find(product => String(product.id) === String(id))).filter(Boolean)
+      : [];
+    const showCustom = customConfig.enabled === true && (customIsProducts ? customProducts.length > 0 : Boolean(String(customConfig.body || "").trim()));
+    if (customSection && customGrid) {
+      customSection.hidden = !showCustom;
+      customSection.classList.toggle("home-custom-text-mode", !customIsProducts);
+      applyHomeHeading("homeCustom", customConfig);
+      customGrid.replaceChildren();
+      if (customIsProducts) customProducts.slice(0, 8).forEach(product => customGrid.appendChild(createProductCard(product)));
+      if (customBody) {
+        customBody.textContent = String(customConfig.body || "");
+        customBody.hidden = customIsProducts || !showCustom;
+      }
+      if (customLink) {
+        const linkText = String(customConfig.link_text || "").trim();
+        const linkUrl = String(customConfig.link_url || "").trim();
+        const safeLink = /^(https:\/\/|\/|#|[a-z0-9_-]+\.html)/i.test(linkUrl);
+        customLink.hidden = !linkText || !safeLink;
+        if (!customLink.hidden) {
+          customLink.textContent = `${linkText} ↗`;
+          customLink.href = linkUrl;
+        }
+      }
     }
 
     const brandGrid = $("homeBrandGrid");
     const brandSection = $("marcas");
+    const availableBrands = [...new Set(products.map(product => String(product.brand || "").trim()).filter(Boolean))]
+      .sort((a, b) => a.localeCompare(b, "es"));
+    const requestedBrands = Array.isArray(brandConfig.brand_names) ? brandConfig.brand_names : [];
+    const brandLimit = Math.max(1, Math.min(10, Number(brandConfig.max_items) || 6));
+    const selectedBrands = (requestedBrands.length
+      ? requestedBrands.filter(name => availableBrands.includes(name))
+      : availableBrands).slice(0, brandLimit);
     if (brandGrid && brandSection) {
-      const brands = [...new Set(products.map(product => String(product.brand || "").trim()).filter(Boolean))]
-        .sort((a, b) => a.localeCompare(b, "es"));
+      brandSection.hidden = brandConfig.enabled === false || selectedBrands.length === 0;
+      applyHomeHeading("homeBrands", brandConfig);
       brandGrid.replaceChildren();
-      brands.forEach(brand => {
+      selectedBrands.forEach(brand => {
         const link = document.createElement("a");
         link.className = "home-brand-pill";
         link.href = `search.html?brand=${encodeURIComponent(brand)}`;
         link.append(textElement("span", "home-brand-mark", brand.slice(0, 1).toUpperCase()), textElement("span", "", brand), textElement("span", "home-brand-arrow", "↗"));
         brandGrid.appendChild(link);
       });
-      brandSection.hidden = brands.length === 0;
+      const navLink = $("brandsNavLink");
+      const footerLink = $("footerBrandsLink");
+      if (navLink) navLink.hidden = brandSection.hidden;
+      if (footerLink) footerLink.hidden = brandSection.hidden;
     }
 
     const footerCategories = $("footerCategoryLinks");
     if (footerCategories) {
       footerCategories.replaceChildren();
-      const parentNames = [...new Set(products.map(product => String(product.parent_category || "General").trim()).filter(Boolean))]
-        .sort((a, b) => categoryLabel(a).localeCompare(categoryLabel(b), "es")).slice(0, 7);
-      parentNames.forEach(parent => {
-        const link = textElement("a", "", categoryLabel(parent));
-        link.href = `category.html?category=${encodeURIComponent(parent)}`;
-        footerCategories.appendChild(link);
-      });
-      if (!parentNames.length) footerCategories.appendChild(textElement("span", "", "Próximamente"));
+      const nonGeneralParents = [...new Set(products.map(product => String(product.parent_category || "General").trim()).filter(parent => parent && normalizeSearchText(parent) !== "general"))]
+        .sort((a, b) => categoryLabel(a).localeCompare(categoryLabel(b), "es"));
+      if (nonGeneralParents.length) {
+        nonGeneralParents.slice(0, 7).forEach(parent => {
+          const link = textElement("a", "", categoryLabel(parent));
+          link.href = `category.html?category=${encodeURIComponent(parent)}`;
+          footerCategories.appendChild(link);
+        });
+      } else {
+        const subcategories = [...new Set(products.map(product => String(product.category || "").trim()).filter(Boolean))]
+          .sort((a, b) => categoryLabel(a).localeCompare(categoryLabel(b), "es"));
+        subcategories.slice(0, 7).forEach(subcategory => {
+          const link = textElement("a", "", categoryLabel(subcategory));
+          link.href = `category.html?category=General&subcategory=${encodeURIComponent(subcategory)}`;
+          footerCategories.appendChild(link);
+        });
+      }
+      if (!footerCategories.children.length) footerCategories.appendChild(textElement("span", "", "Ver catálogo"));
     }
   }
 

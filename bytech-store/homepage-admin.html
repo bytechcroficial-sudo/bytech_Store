@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#08111f">
+  <title>Personalizar página principal | Bytech</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/styles.css?v=20261206-homepage-editor-v1">
+</head>
+<body class="admin-body">
+  <main class="admin-shell homepage-admin-shell">
+    <header class="admin-topbar homepage-admin-header">
+      <a class="brand" href="index.html" aria-label="Bytech, inicio"><span class="brand-copy"><span class="brand-mark">B</span><span class="brand-name">BYTECH<small>COSTA RICA</small></span></span></a>
+      <div class="admin-top-actions">
+        <a class="back-link" href="admin.html">← Panel admin</a>
+        <a class="back-link" href="index.html">Ver tienda ↗</a>
+        <button id="homeEditorLogout" class="admin-button" type="button">Cerrar sesión</button>
+      </div>
+    </header>
+
+    <section class="admin-card" id="homeEditorLoading">
+      <p class="eyebrow">BYTECH / CONTENIDO</p>
+      <h1 class="admin-title">Personalizar página principal</h1>
+      <p class="admin-subtitle">Verificando el acceso y cargando la configuración…</p>
+    </section>
+
+    <section class="admin-card hidden" id="homeEditorAccessDenied">
+      <p class="eyebrow">ACCESO ADMINISTRATIVO</p>
+      <h1 class="admin-title">Iniciá sesión para continuar</h1>
+      <p class="admin-subtitle">Primero ingresá al panel de administración. Después abrí este editor desde el botón «Personalizar página principal».</p>
+      <div class="admin-actions"><a class="admin-button primary" href="admin.html">Ir al panel de administración</a><a class="admin-button" href="index.html">Volver a la tienda</a></div>
+    </section>
+
+    <section id="homeEditorDashboard" class="hidden">
+      <div class="homepage-admin-intro">
+        <strong>Controlá lo que aparece en la portada.</strong><br>
+        Podés elegir promociones, configurar una sección con productos o texto, y decidir si mostrás marcas. Los cambios se guardan en la configuración de la tienda, sin modificar los productos ni sus categorías.
+      </div>
+
+      <div class="homepage-editor-grid">
+        <section class="homepage-editor-card">
+          <div class="homepage-editor-card-header">
+            <div><h2>Promociones destacadas</h2><p>Elegí exactamente cuáles productos con descuento querés mostrar en la portada.</p></div>
+            <label class="homepage-switch"><input id="homePromotionsEnabled" type="checkbox" checked> Mostrar</label>
+          </div>
+          <div class="homepage-editor-fields">
+            <div class="homepage-editor-field"><label for="homePromotionsEyebrow">Texto pequeño superior</label><input id="homePromotionsEyebrow" maxlength="70" value="OPORTUNIDADES BYTECH"></div>
+            <div class="homepage-editor-field"><label for="homePromotionsTitle">Título</label><input id="homePromotionsTitle" maxlength="70" value="Promociones"></div>
+            <div class="homepage-editor-field"><label for="homePromotionsAccent">Texto resaltado</label><input id="homePromotionsAccent" maxlength="70" value="destacadas."></div>
+            <div class="homepage-editor-field"><label for="homePromotionsSubtitle">Descripción</label><input id="homePromotionsSubtitle" maxlength="180" value="Precios especiales en productos seleccionados."></div>
+            <div class="homepage-editor-field full">
+              <label for="homePromoProductSearch">Buscar productos en promoción</label>
+              <input id="homePromoProductSearch" type="search" placeholder="Buscar por nombre, marca o categoría…" autocomplete="off">
+              <div class="homepage-picker" id="homePromoProductPicker"><p class="homepage-picker-empty">Cargando productos con descuento…</p></div>
+              <p class="homepage-editor-note">Solo se pueden seleccionar productos publicados que tengan un precio rebajado válido. Si no seleccionás ninguno, la tienda mostrará automáticamente hasta cuatro promociones disponibles.</p>
+            </div>
+          </div>
+        </section>
+
+        <section class="homepage-editor-card">
+          <div class="homepage-editor-card-header">
+            <div><h2>Sección personalizada</h2><p>Podés reemplazar «Novedades» por otro título, una selección de productos o un mensaje propio.</p></div>
+            <label class="homepage-switch"><input id="homeCustomEnabled" type="checkbox"> Mostrar</label>
+          </div>
+          <div class="homepage-editor-fields">
+            <div class="homepage-editor-field"><label for="homeCustomType">Tipo de contenido</label><select id="homeCustomType"><option value="products">Productos seleccionados</option><option value="text">Texto / información</option></select></div>
+            <div class="homepage-editor-field"><label for="homeCustomEyebrow">Texto pequeño superior</label><input id="homeCustomEyebrow" maxlength="70" value="BYTECH"></div>
+            <div class="homepage-editor-field"><label for="homeCustomTitle">Título</label><input id="homeCustomTitle" maxlength="70" value="Una selección"></div>
+            <div class="homepage-editor-field"><label for="homeCustomAccent">Texto resaltado</label><input id="homeCustomAccent" maxlength="70" value="especial."></div>
+            <div class="homepage-editor-field full"><label for="homeCustomSubtitle">Descripción corta</label><input id="homeCustomSubtitle" maxlength="180" placeholder="Una frase para presentar esta sección"></div>
+            <div class="homepage-editor-field full" id="homeCustomTextField"><label for="homeCustomBody">Contenido de texto</label><textarea id="homeCustomBody" maxlength="1200" placeholder="Escribí información, un anuncio, una novedad de la tienda o un mensaje para tus clientes…"></textarea></div>
+            <div class="homepage-editor-field full" id="homeCustomProductsField" hidden>
+              <label for="homeCustomProductSearch">Elegir productos para esta sección</label>
+              <input id="homeCustomProductSearch" type="search" placeholder="Buscar por nombre, marca o categoría…" autocomplete="off">
+              <div class="homepage-picker" id="homeCustomProductPicker"><p class="homepage-picker-empty">Cargando productos…</p></div>
+              <p class="homepage-editor-note">Podés seleccionar hasta ocho productos. La portada respetará el orden de selección.</p>
+            </div>
+            <div class="homepage-editor-field"><label for="homeCustomLinkText">Texto del enlace (opcional)</label><input id="homeCustomLinkText" maxlength="50" placeholder="Ver más"></div>
+            <div class="homepage-editor-field"><label for="homeCustomLinkUrl">Destino del enlace (opcional)</label><input id="homeCustomLinkUrl" maxlength="300" placeholder="search.html?q=... o https://..."></div>
+          </div>
+        </section>
+
+        <section class="homepage-editor-card">
+          <div class="homepage-editor-card-header">
+            <div><h2>Panel de marcas</h2><p>Conservá esta sección, cambiá sus textos o desactivala. La portada nunca mostrará una lista interminable.</p></div>
+            <label class="homepage-switch"><input id="homeBrandsEnabled" type="checkbox" checked> Mostrar</label>
+          </div>
+          <div class="homepage-editor-fields">
+            <div class="homepage-editor-field"><label for="homeBrandsEyebrow">Texto pequeño superior</label><input id="homeBrandsEyebrow" maxlength="70" value="MARCAS DISPONIBLES"></div>
+            <div class="homepage-editor-field"><label for="homeBrandsTitle">Título</label><input id="homeBrandsTitle" maxlength="70" value="Marcas"></div>
+            <div class="homepage-editor-field"><label for="homeBrandsAccent">Texto resaltado</label><input id="homeBrandsAccent" maxlength="70" value="seleccionadas."></div>
+            <div class="homepage-editor-field"><label for="homeBrandsSubtitle">Descripción</label><input id="homeBrandsSubtitle" maxlength="180" value="Una selección de marcas disponibles en Bytech."></div>
+            <div class="homepage-editor-field">
+              <label for="homeBrandsMaxItems">Máximo de marcas visibles</label>
+              <select id="homeBrandsMaxItems"><option value="4">4 marcas</option><option value="6" selected>6 marcas</option><option value="8">8 marcas</option><option value="10">10 marcas</option></select>
+            </div>
+            <div class="homepage-editor-field full">
+              <label for="homeBrandSearch">Elegir marcas específicas (opcional)</label>
+              <input id="homeBrandSearch" type="search" placeholder="Buscar marca…" autocomplete="off">
+              <div class="homepage-picker" id="homeBrandPicker"><p class="homepage-picker-empty">Cargando marcas…</p></div>
+              <p class="homepage-editor-note">Si no seleccionás marcas específicas, se muestran solo las primeras marcas disponibles hasta el límite elegido. Si seleccionás marcas, se muestran únicamente esas (hasta el máximo configurado).</p>
+            </div>
+          </div>
+        </section>
+      </div>
+
+      <div class="homepage-editor-footer">
+        <button id="saveHomepageLayoutBtn" class="admin-button primary" type="button">Guardar cambios de la portada</button>
+        <button id="resetHomepageLayoutBtn" class="admin-button" type="button">Restablecer valores sugeridos</button>
+        <a class="admin-button" href="index.html" target="_blank" rel="noopener">Abrir página principal ↗</a>
+        <p id="homepageLayoutStatus" class="admin-status" role="status"></p>
+      </div>
+    </section>
+  </main>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="js/config.js"></script>
+  <script src="js/supabase-client.js"></script>
+  <script src="js/homepage-admin.js?v=20261206-homepage-editor-v1"></script>
+</body>
+</html>

@@ -813,3 +813,118 @@ h1, h2 { font-family: "Space Grotesk", sans-serif; }
 .category-menu-sublink { display: block; padding: 7px 12px 7px 24px; border-radius: 7px; color: #93a9bd; font-size: 10px; text-decoration: none; transition: color .18s,background .18s; }
 .category-menu-sublink::before { content: "↳"; margin-right: 7px; color: rgba(32,214,230,.6); }
 .category-menu-sublink:hover { color: #e8faff; background: rgba(32,214,230,.06); }
+
+/* BYTECH — sección de personalización de la página principal y consistencia visual */
+.home-explore { display: none !important; }
+.home-custom-body { max-width: 720px; margin: 17px 0 0; color: #a9bacb; font-size: 14px; line-height: 1.85; white-space: pre-line; }
+.home-custom-text-mode .home-products-grid { display: none; }
+.home-custom-section .home-section-heading { align-items: flex-start; }
+.home-brands[hidden], .home-collection[hidden] { display: none !important; }
+#brandsNavLink[hidden], #footerBrandsLink[hidden] { display: none !important; }
+
+/* Las tarjetas comparten un marco cuadrado: las fotos se contienen, no se deforman ni se cortan. */
+.product-grid:not(.list-view) .product-image-wrap,
+.home-products-grid .product-image-wrap,
+.category-results .product-image-wrap {
+  width: 100%;
+  height: auto !important;
+  min-height: 0 !important;
+  max-height: none !important;
+  aspect-ratio: 1 / 1;
+  padding: clamp(12px, 2.2vw, 22px);
+  display: grid;
+  place-items: center;
+}
+.product-grid:not(.list-view) .product-image-wrap > .product-image,
+.home-products-grid .product-image-wrap > .product-image,
+.category-results .product-image-wrap > .product-image {
+  display: block;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  max-width: 100%;
+  max-height: 100%;
+  padding: 0;
+  object-fit: contain;
+  object-position: center;
+}
+.product-grid.list-view .product-image-wrap {
+  aspect-ratio: auto;
+  height: 100% !important;
+  min-height: 174px !important;
+  max-height: 240px !important;
+  padding: 12px;
+}
+.product-grid.list-view .product-image-wrap > .product-image {
+  width: 100%; height: 100%; object-fit: contain; object-position: center; padding: 0;
+}
+.detail-main-image-wrap { aspect-ratio: 1 / 1; min-height: 0; max-height: min(650px, 70vw); }
+.detail-main-image { width: 100%; height: 100%; max-height: 100%; object-fit: contain; object-position: center; }
+
+/* Taxonomía administrativa: columnas apiladas en el panel lateral para evitar desbordamientos. */
+.catalog-taxonomy-groups { grid-template-columns: minmax(0, 1fr) !important; gap: 12px; }
+.catalog-option-group { min-width: 0; padding: 13px; border: 1px solid rgba(148,173,201,.12); border-radius: 12px; background: rgba(7,18,30,.32); }
+.catalog-option-group h3 { font-size: 12px; }
+.catalog-create-form { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: stretch; gap: 7px; }
+.catalog-create-form input, .catalog-create-form select { min-width: 0; width: 100%; }
+.catalog-create-form-stack { grid-template-columns: minmax(0,1fr); }
+.catalog-option-row { min-width: 0; align-items: flex-start; flex-wrap: wrap; }
+.catalog-option-info { flex: 1 1 150px; min-width: 0; }
+.catalog-option-info strong { overflow-wrap: anywhere; line-height: 1.45; }
+.catalog-option-actions { min-width: 0; max-width: 100%; display: flex; flex: 1 1 100%; justify-content: flex-start; flex-wrap: wrap; gap: 6px; }
+.catalog-option-actions button { min-height: 31px; flex: 0 0 auto; }
+.catalog-option-parent-select { width: 100%; max-width: 100%; min-width: 0; flex: 1 1 150px; }
+.catalog-rename-input { width: 100%; min-width: 0; min-height: 36px; padding: 7px 9px; border: 1px solid var(--line); border-radius: 8px; color: var(--text); background: #091726; }
+.catalog-option-list { max-height: 280px; padding-right: 2px; }
+
+/* Editor independiente de la portada */
+.homepage-admin-shell { max-width: 1040px; }
+.homepage-admin-header { margin-bottom: 20px; }
+.homepage-admin-intro { margin: 0 0 20px; padding: 18px 20px; border: 1px solid rgba(32,214,230,.16); border-radius: 14px; background: linear-gradient(120deg,rgba(32,214,230,.07),rgba(124,92,255,.05)); color: #aabccc; font-size: 12px; line-height: 1.7; }
+.homepage-editor-grid { display: grid; grid-template-columns: minmax(0,1fr); gap: 16px; }
+.homepage-editor-card { padding: 21px; border: 1px solid var(--line); border-radius: 16px; background: rgba(16,30,48,.9); }
+.homepage-editor-card-header { display: flex; align-items: flex-start; justify-content: space-between; gap: 14px; margin-bottom: 15px; }
+.homepage-editor-card-header h2 { margin: 0 0 5px; font: 600 17px "Space Grotesk",sans-serif; }
+.homepage-editor-card-header p { margin: 0; color: var(--muted); font-size: 10px; line-height: 1.6; }
+.homepage-switch { display: inline-flex; align-items: center; gap: 8px; flex: 0 0 auto; color: #c6d6e5; font-size: 11px; font-weight: 700; }
+.homepage-switch input { width: 17px; height: 17px; accent-color: var(--accent); }
+.homepage-editor-fields { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 12px; }
+.homepage-editor-fields .full { grid-column: 1 / -1; }
+.homepage-editor-field { min-width: 0; display: grid; gap: 6px; }
+.homepage-editor-field label { color: #a7b7c8; font-size: 10px; }
+.homepage-editor-field input, .homepage-editor-field select, .homepage-editor-field textarea { width: 100%; min-width: 0; min-height: 39px; padding: 9px 11px; border: 1px solid var(--line); border-radius: 9px; outline: 0; color: var(--text); background: #091726; font-size: 11px; }
+.homepage-editor-field textarea { min-height: 105px; resize: vertical; line-height: 1.6; }
+.homepage-editor-field input:focus, .homepage-editor-field select:focus, .homepage-editor-field textarea:focus { border-color: var(--accent); }
+.homepage-picker { display: grid; gap: 7px; max-height: 310px; overflow-y: auto; padding: 8px; border: 1px solid rgba(148,173,201,.13); border-radius: 10px; background: rgba(5,15,26,.4); }
+.homepage-picker-item { min-width: 0; display: flex; align-items: center; gap: 9px; padding: 8px; border: 1px solid transparent; border-radius: 8px; color: #d8e3ec; background: rgba(148,173,201,.035); font-size: 10px; cursor: pointer; }
+.homepage-picker-item:hover { border-color: rgba(32,214,230,.2); background: rgba(32,214,230,.045); }
+.homepage-picker-item input { flex: 0 0 auto; accent-color: var(--accent); }
+.homepage-picker-copy { min-width: 0; display: grid; gap: 3px; }
+.homepage-picker-copy strong { overflow-wrap: anywhere; font-size: 10px; }
+.homepage-picker-copy small { color: var(--muted); font-size: 9px; }
+.homepage-picker-empty { margin: 0; padding: 10px; color: var(--muted); font-size: 10px; }
+.homepage-editor-footer { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; margin-top: 17px; }
+.homepage-editor-footer .admin-status { flex: 1 1 100%; }
+.homepage-editor-note { margin: 8px 0 0; color: var(--muted-2); font-size: 9px; line-height: 1.6; }
+.homepage-section-preview { margin-top: 12px; padding: 12px; border: 1px dashed rgba(148,173,201,.17); border-radius: 9px; color: #9eb1c3; font-size: 10px; line-height: 1.6; }
+.homepage-section-preview strong { color: #e6f1f8; }
+@media (max-width: 700px) {
+  .homepage-admin-shell { padding-left: 14px; padding-right: 14px; }
+  .homepage-editor-card { padding: 16px; }
+  .homepage-editor-card-header { flex-direction: column; }
+  .homepage-editor-fields { grid-template-columns: minmax(0,1fr); }
+  .homepage-editor-fields .full { grid-column: auto; }
+  .catalog-create-form { grid-template-columns: minmax(0,1fr) auto; }
+  .catalog-option-actions { width: 100%; }
+  .product-grid:not(.list-view) .product-image-wrap, .home-products-grid .product-image-wrap { aspect-ratio: 1 / 1; height: auto !important; }
+  .product-grid.list-view .product-image-wrap { min-height: 145px !important; }
+  .detail-main-image-wrap { max-height: none; }
+}
+.homepage-editor-field[hidden], .homepage-picker[hidden] { display: none !important; }
+.homepage-editor-entry { display: grid; gap: 12px; }
+.homepage-editor-entry .homepage-editor-link { display: inline-flex; align-items: center; justify-content: center; gap: 8px; width: fit-content; max-width: 100%; text-decoration: none; }
+@media (max-width: 520px) {
+  .homepage-editor-entry .homepage-editor-link { width: 100%; }
+  .catalog-option-actions button { flex: 1 1 auto; }
+}

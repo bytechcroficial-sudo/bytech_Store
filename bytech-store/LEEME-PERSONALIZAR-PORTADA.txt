@@ -1,0 +1,27 @@
+BYTECH — PERSONALIZACIÓN DE PORTADA Y PRESENTACIÓN DE PRODUCTOS
+
+CONTENIDO DE ESTA VERSIÓN
+- Se eliminó de la portada la sección «Explorá Bytech» y la tarjeta de la categoría raíz General.
+- General permanece en la base de datos como categoría predeterminada para conservar la clasificación de productos existentes.
+- El panel de marcas favoritas se conserva, pero ahora se puede ocultar, cambiar sus textos, limitar a 4, 6, 8 o 10 marcas y elegir marcas específicas.
+- Las promociones destacadas se pueden seleccionar manualmente entre productos publicados con descuento.
+- La sección anteriormente llamada Novedades ahora es una sección personalizada: se puede desactivar, renombrar, mostrar productos seleccionados o sustituir por texto informativo.
+- Se agregó homepage-admin.html, accesible desde admin.html > Personalizar página principal.
+- El editor requiere que el usuario ya tenga una sesión de administrador activa en Supabase.
+- Se mejoró el panel de marcas/categorías para que cada grupo se muestre en una columna, con controles que se adaptan a pantallas pequeñas.
+- Las imágenes de las tarjetas de productos usan marcos cuadrados y object-fit: contain para que fotos con distintas proporciones queden alineadas sin deformarse ni cortarse.
+
+INSTALACIÓN
+1. Hacé una copia del repositorio actual.
+2. Extraé este ZIP.
+3. Subí el CONTENIDO directamente a la raíz del repositorio, donde están index.html, admin.html y las carpetas css, js, assets y supabase.
+4. No creés otra carpeta exterior bytech-store dentro del repositorio.
+5. No hace falta ejecutar SQL adicional: el editor guarda la configuración como store_settings.key = 'homepage_layout', usando la tabla existente.
+6. Después de GitHub Pages publicar los archivos, ingresá a admin.html, abrí «Personalizar página principal», elegí qué mostrar y guardá.
+7. Actualizá la tienda con Ctrl + F5.
+
+NOTAS DE USO
+- Promociones: elegir cero productos deja activa la selección automática de hasta cuatro descuentos. La casilla «Mostrar» permite ocultar toda la sección.
+- Sección personalizada: para mostrar texto, seleccioná «Texto / información» y completá el contenido. Para mostrar productos, elegí hasta ocho.
+- Marcas: sin selección manual aparecen hasta el máximo indicado. Si seleccionás marcas específicas, solo se mostrarán esas marcas respetando el límite.
+- Los cambios de portada no editan el inventario, categorías, precios ni imágenes de los productos.

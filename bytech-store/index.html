@@ -10,7 +10,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="css/styles.css?v=20261206-taxonomy-v3">
+  <link rel="stylesheet" href="css/styles.css?v=20261206-homepage-editor-v1">
 </head>
 <body data-page="home">
   <div class="announcement">BYTECH COSTA RICA <span>·</span> Tecnología para tu día a día</div>
@@ -34,7 +34,7 @@
       </div>
       <a href="#nosotros">Nosotros</a>
       <a href="search.html?promo=1">Ofertas</a>
-      <a href="#marcas">Marcas</a>
+      <a href="#marcas" id="brandsNavLink">Marcas</a>
     </nav>
     <form class="search-box search-main-box home-search-form" id="searchForm" role="search" action="search.html" method="get" autocomplete="off">
           <input id="searchInput" name="q" type="search" placeholder="Buscar productos, marcas o categorías..." autocomplete="off" aria-label="Buscar productos, marcas o categorías">
@@ -75,50 +75,37 @@
       <div><span class="benefit-icon">₡</span><span><strong>Precios en colones</strong><small>Compra desde Costa Rica</small></span></div>
     </section>
 
-    <section class="home-explore section-shell" id="explorar-categorias" aria-labelledby="homeCategoriesTitle">
-      <div class="home-section-heading">
-        <div>
-          <p class="eyebrow">EXPLORÁ BYTECH</p>
-          <h2 id="homeCategoriesTitle">Encontrá lo que <span>necesitás.</span></h2>
-          <p class="section-subtitle">Entrá directamente a la categoría y descubrí productos disponibles.</p>
-        </div>
-        <a class="home-section-link" href="#catalogo">Ver todo el catálogo <span aria-hidden="true">↗</span></a>
-      </div>
-      <div class="home-category-grid" id="homeCategoryGrid" aria-live="polite">
-        <div class="home-category-loading">Cargando categorías…</div>
-      </div>
-    </section>
-
     <section class="home-collection section-shell" id="ofertas" aria-labelledby="homeOffersTitle" hidden>
       <div class="home-section-heading">
         <div>
-          <p class="eyebrow">OPORTUNIDADES BYTECH</p>
-          <h2 id="homeOffersTitle">Promociones <span>destacadas.</span></h2>
-          <p class="section-subtitle">Precios especiales en productos seleccionados. Las ofertas se actualizan con el catálogo.</p>
+          <p class="eyebrow" id="homeOffersEyebrow">OPORTUNIDADES BYTECH</p>
+          <h2 id="homeOffersTitle">Promociones <span id="homeOffersAccent">destacadas.</span></h2>
+          <p class="section-subtitle" id="homeOffersSubtitle">Precios especiales en productos seleccionados.</p>
         </div>
         <a class="home-section-link" href="search.html?promo=1">Ver todas las promociones <span aria-hidden="true">↗</span></a>
       </div>
       <div class="home-products-grid" id="homeOffersGrid"></div>
     </section>
 
-    <section class="home-collection home-new-arrivals section-shell" id="novedades" aria-labelledby="homeNewTitle" hidden>
+    <section class="home-collection home-custom-section section-shell" id="homeCustomSection" aria-labelledby="homeCustomTitle" hidden>
       <div class="home-section-heading">
         <div>
-          <p class="eyebrow">RECIÉN LLEGADOS</p>
-          <h2 id="homeNewTitle">Novedades <span>en Bytech.</span></h2>
-          <p class="section-subtitle">Lo último que se agregó a nuestra tienda.</p>
+          <p class="eyebrow" id="homeCustomEyebrow">BYTECH</p>
+          <h2 id="homeCustomTitle">Una selección <span id="homeCustomAccent">especial.</span></h2>
+          <p class="section-subtitle" id="homeCustomSubtitle"></p>
+          <p class="home-custom-body" id="homeCustomBody" hidden></p>
         </div>
-        <a class="home-section-link" href="#catalogo">Explorar catálogo <span aria-hidden="true">↗</span></a>
+        <a class="home-section-link" id="homeCustomLink" href="#catalogo" hidden></a>
       </div>
-      <div class="home-products-grid" id="homeNewGrid"></div>
+      <div class="home-products-grid" id="homeCustomGrid"></div>
     </section>
 
     <section class="home-brands section-shell" id="marcas" aria-labelledby="homeBrandsTitle" hidden>
       <div class="home-section-heading">
         <div>
-          <p class="eyebrow">MARCAS DISPONIBLES</p>
-          <h2 id="homeBrandsTitle">Tus marcas <span>favoritas.</span></h2>
-          <p class="section-subtitle">Explorá los productos disponibles de cada marca.</p>
+          <p class="eyebrow" id="homeBrandsEyebrow">MARCAS DISPONIBLES</p>
+          <h2 id="homeBrandsTitle">Marcas <span id="homeBrandsAccent">seleccionadas.</span></h2>
+          <p class="section-subtitle" id="homeBrandsSubtitle">Una selección de marcas disponibles en Bytech.</p>
         </div>
       </div>
       <div class="home-brand-grid" id="homeBrandGrid"></div>
@@ -197,7 +184,7 @@
         <a href="#inicio">Inicio</a>
         <a href="#catalogo">Tienda</a>
         <a href="search.html?promo=1">Promociones</a>
-        <a href="#marcas">Marcas</a>
+        <a href="#marcas" id="footerBrandsLink">Marcas</a>
       </div>
       <div class="footer-links-column">
         <h3>Categorías</h3>
@@ -248,6 +235,6 @@
   <script src="js/config.js"></script>
   <script src="js/supabase-client.js"></script>
   <script src="js/branding.js"></script>
-  <script src="js/store.js?v=20261206-taxonomy-v3"></script>
+  <script src="js/store.js?v=20261206-homepage-editor-v1"></script>
 </body>
 </html>

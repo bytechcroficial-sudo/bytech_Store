@@ -30,3 +30,17 @@ ADMINISTRACIÓN
 - Las categorías que ya existían se conservan como subcategorías dentro de General.
 - General es una categoría predeterminada protegida: no se puede renombrar ni borrar.
 - Las marcas se administran por separado.
+
+PERSONALIZAR LA PÁGINA PRINCIPAL
+- En admin.html, ingresá con tu cuenta y abrí «Personalizar página principal».
+- El editor se abre en homepage-admin.html y permite activar/desactivar promociones, marcas y una sección personalizada.
+- Para promociones, elegí productos publicados con descuento. Si no seleccionás ninguno, se muestran hasta cuatro ofertas disponibles automáticamente.
+- La sección personalizada puede mostrar hasta ocho productos elegidos o un bloque de texto informativo. El título, el texto superior, la descripción y un enlace opcional son editables.
+- El panel de marcas puede ocultarse, cambiar sus textos, limitar la cantidad visible o mostrar únicamente marcas elegidas. Sin selección manual, se limita al número indicado (por defecto, seis).
+- Los ajustes se guardan en la fila store_settings con la clave homepage_layout. El esquema actual ya incluye esta tabla y las políticas públicas de lectura/admin de escritura; no hace falta ejecutar SQL adicional.
+- La tarjeta «Explorá Bytech» con la categoría General fue retirada de la portada. General se conserva como categoría raíz interna para mantener la clasificación de productos, pero no se presenta como una categoría comercial al cliente.
+- Después de guardar cambios, actualizá la portada con Ctrl + F5 para ver la configuración nueva.
+
+IMÁGENES DE PRODUCTOS
+- Las tarjetas de catálogo, búsqueda, categoría y secciones destacadas usan un marco cuadrado común.
+- Las imágenes se muestran con object-fit: contain para mantener sus proporciones y evitar recortes o deformaciones. La página de detalle también usa un marco cuadrado.
