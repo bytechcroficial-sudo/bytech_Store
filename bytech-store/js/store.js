@@ -505,7 +505,7 @@
       const nonGeneralParents = [...new Set(products.map(product => String(product.parent_category || "General").trim()).filter(parent => parent && normalizeSearchText(parent) !== "general"))]
         .sort((a, b) => categoryLabel(a).localeCompare(categoryLabel(b), "es"));
       if (nonGeneralParents.length) {
-        nonGeneralParents.slice(0, 7).forEach(parent => {
+        nonGeneralParents.forEach(parent => {
           const link = textElement("a", "", categoryLabel(parent));
           link.href = `category.html?category=${encodeURIComponent(parent)}`;
           footerCategories.appendChild(link);
@@ -513,7 +513,7 @@
       } else {
         const subcategories = [...new Set(products.map(product => String(product.category || "").trim()).filter(Boolean))]
           .sort((a, b) => categoryLabel(a).localeCompare(categoryLabel(b), "es"));
-        subcategories.slice(0, 7).forEach(subcategory => {
+        subcategories.forEach(subcategory => {
           const link = textElement("a", "", categoryLabel(subcategory));
           link.href = `category.html?category=General&subcategory=${encodeURIComponent(subcategory)}`;
           footerCategories.appendChild(link);

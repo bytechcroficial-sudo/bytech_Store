@@ -62,11 +62,51 @@
     return label;
   }
 
-  function renderProductPicker(containerId, searchId, selected, filteredProducts, maxCount = 8) {
+  function renderSelectionSummary(summaryId, countId, selected, options, singularLabel, pluralLabel, getKey, getTitle, maxCount = null, availableCount = options.length) {
+    const summary = $(summaryId);
+    const count = $(countId);
+    if (count) {
+      const limitText = Number.isFinite(maxCount) ? ` · máximo ${maxCount}` : "";
+      count.textContent = `${selected.size} ${selected.size === 1 ? "seleccionado" : "seleccionados"} · ${availableCount} disponibles${limitText}`;
+    }
+    if (!summary) return;
+    summary.replaceChildren();
+    const selectedOptions = [...selected]
+      .map(key => options.find(option => String(getKey(option)) === String(key)))
+      .filter(Boolean);
+    if (!selected.size) {
+      summary.textContent = `Ningún ${singularLabel} seleccionado. Usá el buscador y abrí «Seleccionar ${pluralLabel}».`;
+      return;
+    }
+    const lead = document.createElement("span");
+    lead.className = "homepage-selection-count";
+    lead.textContent = `${selected.size} ${selected.size === 1 ? singularLabel : pluralLabel} ${selected.size === 1 ? "seleccionado" : "seleccionados"}:`;
+    summary.appendChild(lead);
+    selectedOptions.slice(0, 4).forEach(option => {
+      const chip = document.createElement("span");
+      chip.className = "homepage-selection-chip";
+      chip.textContent = getTitle(option);
+      summary.appendChild(chip);
+    });
+    if (selected.size > selectedOptions.length) {
+      const extra = document.createElement("span");
+      extra.className = "homepage-selection-more";
+      extra.textContent = `+${selected.size - selectedOptions.length} no disponibles`;
+      summary.appendChild(extra);
+    } else if (selected.size > 4) {
+      const extra = document.createElement("span");
+      extra.className = "homepage-selection-more";
+      extra.textContent = `+${selected.size - 4} más`;
+      summary.appendChild(extra);
+    }
+  }
+
+  function renderProductPicker(containerId, searchId, selected, filteredProducts, maxCount = 8, summaryId, countId) {
     const container = $(containerId);
     const query = String($(searchId).value || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
     container.replaceChildren();
     const visible = filteredProducts.filter(product => !query || productSearchText(product).includes(query));
+    renderSelectionSummary(summaryId, countId, selected, products, "producto", "productos", product => product.id, product => product.title || "Producto sin nombre", maxCount, filteredProducts.length);
     if (!visible.length) {
       const empty = document.createElement("p");
       empty.className = "homepage-picker-empty";
@@ -74,8 +114,9 @@
       container.appendChild(empty);
       return;
     }
+    const fragment = document.createDocumentFragment();
     visible.forEach(product => {
-      const detailParts = [product.brand, product.category].filter(Boolean);
+      const detailParts = [product.brand, product.parent_category, product.category].filter(Boolean);
       const detail = detailParts.join(" · ") + (productIsDiscounted(product) ? " · En promoción" : "");
       const row = makePickerRow({
         checked: selected.has(String(product.id)),
@@ -90,11 +131,13 @@
             return;
           }
           if (checked) selected.add(id); else selected.delete(id);
+          renderSelectionSummary(summaryId, countId, selected, products, "producto", "productos", item => item.id, item => item.title || "Producto sin nombre", maxCount);
           setStatus(`${selected.size} producto(s) seleccionado(s).`);
         }
       });
-      container.appendChild(row);
+      fragment.appendChild(row);
     });
+    container.appendChild(fragment);
   }
 
   function renderBrandPicker() {
@@ -102,6 +145,7 @@
     const query = String($("homeBrandSearch").value || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
     const visible = availableBrands.filter(brand => !query || brand.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().includes(query));
     container.replaceChildren();
+    renderSelectionSummary("homeBrandSelectionSummary", "homeBrandPickerCount", selectedBrandNames, availableBrands, "marca", "marcas", brand => brand, brand => brand);
     if (!visible.length) {
       const empty = document.createElement("p");
       empty.className = "homepage-picker-empty";
@@ -109,15 +153,18 @@
       container.appendChild(empty);
       return;
     }
-    visible.forEach(brand => container.appendChild(makePickerRow({
+    const fragment = document.createDocumentFragment();
+    visible.forEach(brand => fragment.appendChild(makePickerRow({
       checked: selectedBrandNames.has(brand), title: brand,
       detail: `${products.filter(product => String(product.brand || "").trim() === brand).length} producto(s) publicados`,
       value: brand,
       onChange: checked => {
         if (checked) selectedBrandNames.add(brand); else selectedBrandNames.delete(brand);
+        renderSelectionSummary("homeBrandSelectionSummary", "homeBrandPickerCount", selectedBrandNames, availableBrands, "marca", "marcas", item => item, item => item);
         setStatus(`${selectedBrandNames.size} marca(s) seleccionada(s).`);
       }
     })));
+    container.appendChild(fragment);
   }
 
   function toggleCustomType() {
@@ -162,8 +209,8 @@
 
   function renderPickers() {
     const discounted = products.filter(productIsDiscounted);
-    renderProductPicker("homePromoProductPicker", "homePromoProductSearch", selectedPromoIds, discounted, 8);
-    renderProductPicker("homeCustomProductPicker", "homeCustomProductSearch", selectedCustomIds, products, 8);
+    renderProductPicker("homePromoProductPicker", "homePromoProductSearch", selectedPromoIds, discounted, 8, "homePromoSelectionSummary", "homePromoPickerCount");
+    renderProductPicker("homeCustomProductPicker", "homeCustomProductSearch", selectedCustomIds, products, 8, "homeCustomSelectionSummary", "homeCustomPickerCount");
     renderBrandPicker();
   }
 
@@ -286,9 +333,18 @@
     }
   }
 
-  $("homePromoProductSearch").addEventListener("input", renderPickers);
-  $("homeCustomProductSearch").addEventListener("input", renderPickers);
-  $("homeBrandSearch").addEventListener("input", renderBrandPicker);
+  $("homePromoProductSearch").addEventListener("input", () => {
+    $("homePromoPickerDisclosure").open = Boolean($("homePromoProductSearch").value.trim());
+    renderPickers();
+  });
+  $("homeCustomProductSearch").addEventListener("input", () => {
+    $("homeCustomPickerDisclosure").open = Boolean($("homeCustomProductSearch").value.trim());
+    renderPickers();
+  });
+  $("homeBrandSearch").addEventListener("input", () => {
+    $("homeBrandPickerDisclosure").open = Boolean($("homeBrandSearch").value.trim());
+    renderBrandPicker();
+  });
   $("homeCustomType").addEventListener("change", toggleCustomType);
   $("saveHomepageLayoutBtn").addEventListener("click", () => { void saveLayout(); });
   $("resetHomepageLayoutBtn").addEventListener("click", () => {

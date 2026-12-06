@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="css/styles.css?v=20261206-homepage-editor-v1">
+  <link rel="stylesheet" href="css/styles.css?v=20261206-admin-layout-v2">
 </head>
 <body class="admin-body">
   <main class="admin-shell">
@@ -62,7 +62,12 @@
         <div class="admin-top-actions"><span id="adminEmail" class="back-link"></span></div>
       </div>
       <div class="admin-layout">
-        <section class="admin-card">
+        <details class="admin-card admin-disclosure admin-product-editor-disclosure" id="productEditorDisclosure">
+          <summary class="admin-disclosure-summary">
+            <span class="admin-disclosure-title" id="productEditorSummaryTitle">Agregar o editar producto<small>Formulario de producto, precios, imágenes y características</small></span>
+            <span class="admin-disclosure-chevron" aria-hidden="true"></span>
+          </summary>
+          <div class="admin-disclosure-content admin-product-editor-content">
           <div class="admin-section-header"><h2 id="formTitle">Agregar producto</h2><span id="editingBadge" class="product-badge hidden">EDITANDO</span></div>
           <form id="productForm" class="admin-form">
             <div class="form-grid three">
@@ -104,7 +109,8 @@
             </div>
             <p id="formStatus" class="admin-status" role="status"></p>
           </form>
-        </section>
+          </div>
+        </details>
 
         <aside class="admin-panel">
           <section class="admin-card homepage-editor-entry">
@@ -153,7 +159,7 @@
           </details>
           <details class="admin-card admin-disclosure" id="adminCatalogDisclosure">
             <summary class="admin-disclosure-summary">
-              <span class="admin-disclosure-title">Catálogo<small>Buscar, filtrar y administrar los productos existentes</small></span>
+              <span class="admin-disclosure-title">Inventario de productos<small>Buscar, filtrar, editar, duplicar o eliminar productos</small></span>
               <span class="admin-disclosure-meta" id="productTotal">0 productos</span>
               <span class="admin-disclosure-chevron" aria-hidden="true"></span>
             </summary>
@@ -211,7 +217,7 @@
               </form>
             </div>
           </details>
-          <section class="admin-card">
+          <section class="admin-card admin-info-card">
             <h2>Información importante</h2>
             <p class="admin-hint">Los productos activos se muestran automáticamente en la tienda. Los productos ocultos permanecen guardados en Supabase, pero no aparecen al público.</p>
             <p class="admin-hint">El stock se administra manualmente. Como el checkout se realiza por WhatsApp y no se registra una orden en la web, el inventario no se descuenta automáticamente.</p>
@@ -228,6 +234,6 @@
   <script src="js/config.js"></script>
   <script src="js/supabase-client.js"></script>
   <script src="js/branding.js"></script>
-  <script src="js/admin.js?v=20261206-homepage-editor-v1"></script>
+  <script src="js/admin.js?v=20261206-admin-layout-v2"></script>
 </body>
 </html>

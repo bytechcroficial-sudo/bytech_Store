@@ -10,7 +10,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="css/styles.css?v=20261206-homepage-editor-v1">
+  <link rel="stylesheet" href="css/styles.css?v=20261206-admin-layout-v2">
 </head>
 <body data-page="home">
   <div class="announcement">BYTECH COSTA RICA <span>·</span> Tecnología para tu día a día</div>
@@ -186,9 +186,12 @@
         <a href="search.html?promo=1">Promociones</a>
         <a href="#marcas" id="footerBrandsLink">Marcas</a>
       </div>
-      <div class="footer-links-column">
+      <div class="footer-links-column footer-category-column">
         <h3>Categorías</h3>
-        <div class="footer-category-links" id="footerCategoryLinks"><span>Ver catálogo</span></div>
+        <details class="footer-category-disclosure">
+          <summary>Ver categorías disponibles <span aria-hidden="true">⌄</span></summary>
+          <div class="footer-category-links" id="footerCategoryLinks"><span>Ver catálogo</span></div>
+        </details>
       </div>
       <div class="footer-contact-column">
         <h3>¿Necesitás ayuda?</h3>
@@ -235,6 +238,6 @@
   <script src="js/config.js"></script>
   <script src="js/supabase-client.js"></script>
   <script src="js/branding.js"></script>
-  <script src="js/store.js?v=20261206-homepage-editor-v1"></script>
+  <script src="js/store.js?v=20261206-admin-layout-v2"></script>
 </body>
 </html>

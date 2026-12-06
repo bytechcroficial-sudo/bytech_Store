@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="css/styles.css?v=20261206-homepage-editor-v1">
+  <link rel="stylesheet" href="css/styles.css?v=20261206-admin-layout-v2">
 </head>
 <body class="admin-body">
   <main class="admin-shell homepage-admin-shell">
@@ -51,10 +51,14 @@
             <div class="homepage-editor-field"><label for="homePromotionsTitle">Título</label><input id="homePromotionsTitle" maxlength="70" value="Promociones"></div>
             <div class="homepage-editor-field"><label for="homePromotionsAccent">Texto resaltado</label><input id="homePromotionsAccent" maxlength="70" value="destacadas."></div>
             <div class="homepage-editor-field"><label for="homePromotionsSubtitle">Descripción</label><input id="homePromotionsSubtitle" maxlength="180" value="Precios especiales en productos seleccionados."></div>
-            <div class="homepage-editor-field full">
+            <div class="homepage-editor-field full homepage-picker-field">
               <label for="homePromoProductSearch">Buscar productos en promoción</label>
               <input id="homePromoProductSearch" type="search" placeholder="Buscar por nombre, marca o categoría…" autocomplete="off">
-              <div class="homepage-picker" id="homePromoProductPicker"><p class="homepage-picker-empty">Cargando productos con descuento…</p></div>
+              <div id="homePromoSelectionSummary" class="homepage-selection-summary">No hay productos seleccionados.</div>
+              <details class="homepage-picker-disclosure" id="homePromoPickerDisclosure">
+                <summary><span>Seleccionar productos</span><small id="homePromoPickerCount">Cargando…</small></summary>
+                <div class="homepage-picker" id="homePromoProductPicker"><p class="homepage-picker-empty">Cargando productos con descuento…</p></div>
+              </details>
               <p class="homepage-editor-note">Solo se pueden seleccionar productos publicados que tengan un precio rebajado válido. Si no seleccionás ninguno, la tienda mostrará automáticamente hasta cuatro promociones disponibles.</p>
             </div>
           </div>
@@ -72,10 +76,14 @@
             <div class="homepage-editor-field"><label for="homeCustomAccent">Texto resaltado</label><input id="homeCustomAccent" maxlength="70" value="especial."></div>
             <div class="homepage-editor-field full"><label for="homeCustomSubtitle">Descripción corta</label><input id="homeCustomSubtitle" maxlength="180" placeholder="Una frase para presentar esta sección"></div>
             <div class="homepage-editor-field full" id="homeCustomTextField"><label for="homeCustomBody">Contenido de texto</label><textarea id="homeCustomBody" maxlength="1200" placeholder="Escribí información, un anuncio, una novedad de la tienda o un mensaje para tus clientes…"></textarea></div>
-            <div class="homepage-editor-field full" id="homeCustomProductsField" hidden>
-              <label for="homeCustomProductSearch">Elegir productos para esta sección</label>
+            <div class="homepage-editor-field full homepage-picker-field" id="homeCustomProductsField" hidden>
+              <label for="homeCustomProductSearch">Buscar productos para esta sección</label>
               <input id="homeCustomProductSearch" type="search" placeholder="Buscar por nombre, marca o categoría…" autocomplete="off">
-              <div class="homepage-picker" id="homeCustomProductPicker"><p class="homepage-picker-empty">Cargando productos…</p></div>
+              <div id="homeCustomSelectionSummary" class="homepage-selection-summary">No hay productos seleccionados.</div>
+              <details class="homepage-picker-disclosure" id="homeCustomPickerDisclosure">
+                <summary><span>Seleccionar productos</span><small id="homeCustomPickerCount">Cargando…</small></summary>
+                <div class="homepage-picker" id="homeCustomProductPicker"><p class="homepage-picker-empty">Cargando productos…</p></div>
+              </details>
               <p class="homepage-editor-note">Podés seleccionar hasta ocho productos. La portada respetará el orden de selección.</p>
             </div>
             <div class="homepage-editor-field"><label for="homeCustomLinkText">Texto del enlace (opcional)</label><input id="homeCustomLinkText" maxlength="50" placeholder="Ver más"></div>
@@ -97,10 +105,14 @@
               <label for="homeBrandsMaxItems">Máximo de marcas visibles</label>
               <select id="homeBrandsMaxItems"><option value="4">4 marcas</option><option value="6" selected>6 marcas</option><option value="8">8 marcas</option><option value="10">10 marcas</option></select>
             </div>
-            <div class="homepage-editor-field full">
-              <label for="homeBrandSearch">Elegir marcas específicas (opcional)</label>
+            <div class="homepage-editor-field full homepage-picker-field">
+              <label for="homeBrandSearch">Buscar marcas específicas (opcional)</label>
               <input id="homeBrandSearch" type="search" placeholder="Buscar marca…" autocomplete="off">
-              <div class="homepage-picker" id="homeBrandPicker"><p class="homepage-picker-empty">Cargando marcas…</p></div>
+              <div id="homeBrandSelectionSummary" class="homepage-selection-summary">No hay marcas seleccionadas.</div>
+              <details class="homepage-picker-disclosure" id="homeBrandPickerDisclosure">
+                <summary><span>Seleccionar marcas</span><small id="homeBrandPickerCount">Cargando…</small></summary>
+                <div class="homepage-picker homepage-brand-picker" id="homeBrandPicker"><p class="homepage-picker-empty">Cargando marcas…</p></div>
+              </details>
               <p class="homepage-editor-note">Si no seleccionás marcas específicas, se muestran solo las primeras marcas disponibles hasta el límite elegido. Si seleccionás marcas, se muestran únicamente esas (hasta el máximo configurado).</p>
             </div>
           </div>
@@ -119,6 +131,6 @@
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="js/config.js"></script>
   <script src="js/supabase-client.js"></script>
-  <script src="js/homepage-admin.js?v=20261206-homepage-editor-v1"></script>
+  <script src="js/homepage-admin.js?v=20261206-admin-layout-v2"></script>
 </body>
 </html>

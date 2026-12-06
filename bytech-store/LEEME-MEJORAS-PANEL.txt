@@ -1,0 +1,30 @@
+BYTECH - MEJORAS DE ORGANIZACION DEL PANEL
+==========================================
+
+CAMBIOS INCLUIDOS
+-----------------
+1. El formulario para agregar o editar productos ahora es desplegable y comienza cerrado para liberar espacio.
+2. El inventario de productos conserva su panel desplegable y muestra el total de productos en el encabezado.
+3. El panel administrativo usa una distribucion de ancho completo; las herramientas se organizan en dos columnas y se adaptan a pantallas pequeñas.
+4. La administracion de categorias principales, subcategorias y marcas usa columnas mas amplias, listas con desplazamiento y acciones que se acomodan sin salirse del panel.
+5. En el editor de portada, los selectores de productos y marcas ahora estan plegados. El buscador abre la lista al escribir; los productos elegidos se muestran como etiquetas compactas y se indica el total seleccionado.
+6. Los filtros de marcas y subcategorias en las paginas de categoria tienen altura limitada y desplazamiento, para que muchas opciones no alarguen excesivamente la pagina.
+7. La lista de categorias del pie de pagina ahora esta dentro de un desplegable y permite desplazarse si hay muchas categorias.
+8. Se actualizo la version de CSS y JavaScript en las paginas que usan estos cambios para reducir problemas de cache del navegador.
+
+INSTALACION
+-----------
+1. Extrae el contenido de este ZIP.
+2. Sube TODOS los archivos y carpetas directamente a la raiz del repositorio de GitHub Pages, donde ya existe index.html.
+3. Sobrescribe los archivos anteriores cuando GitHub lo solicite. No subas una carpeta contenedora adicional.
+4. Conserva js/config.js con la configuracion de Supabase que ya usa tu tienda.
+5. Cuando GitHub Pages termine de publicar, abre la tienda y el panel y fuerza una recarga con Ctrl + F5.
+
+BASE DE DATOS
+-------------
+Esta actualizacion solo reorganiza HTML, CSS y JavaScript del panel y los selectores.
+No requiere ejecutar SQL ni cambiar tablas de Supabase.
+
+NOTA
+----
+Se comprobaron la sintaxis de los archivos JavaScript, la estructura de los documentos HTML, los identificadores duplicados y el equilibrio de llaves CSS. No se pudo probar el guardado contra la instancia real de Supabase desde este entorno.

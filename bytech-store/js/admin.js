@@ -337,6 +337,10 @@
 
   async function clearForm() {
     editingId = null;
+    const editorDisclosure = $("productEditorDisclosure");
+    if (editorDisclosure) editorDisclosure.open = false;
+    const editorSummary = $("productEditorSummaryTitle");
+    if (editorSummary) editorSummary.innerHTML = 'Agregar o editar producto<small>Formulario de producto, precios, imágenes y características</small>';
     clearImagePreview();
     $("productForm").reset();
     $("imageFiles").value = "";
@@ -362,6 +366,10 @@
 
   async function fillForm(product) {
     editingId = product.id;
+    const editorDisclosure = $("productEditorDisclosure");
+    if (editorDisclosure) editorDisclosure.open = true;
+    const editorSummary = $("productEditorSummaryTitle");
+    if (editorSummary) editorSummary.innerHTML = 'Editar producto<small>Modificando un producto existente del inventario</small>';
     // Restablecer los filtros para que siempre estén disponibles las opciones
     // actuales del producto al entrar en modo edición.
     $("brandSearch").value = "";
@@ -528,6 +536,8 @@
       if (result.error) throw result.error;
       await loadProducts();
       await clearForm();
+      const editorDisclosure = $("productEditorDisclosure");
+      if (editorDisclosure) editorDisclosure.open = true;
       status("formStatus", "Producto guardado correctamente.", "success");
     } catch (error) {
       console.error(error);
@@ -943,6 +953,10 @@
   async function duplicateProduct(product) {
     // Inicia un formulario nuevo: no debe conservar el ID del producto original.
     await clearForm();
+    const editorDisclosure = $("productEditorDisclosure");
+    if (editorDisclosure) editorDisclosure.open = true;
+    const editorSummary = $("productEditorSummaryTitle");
+    if (editorSummary) editorSummary.innerHTML = 'Duplicar producto<small>Preparando una nueva ficha a partir de un producto existente</small>';
 
     // Vaciar los filtros para que las opciones del producto copiado estén visibles.
     $("brandSearch").value = "";
