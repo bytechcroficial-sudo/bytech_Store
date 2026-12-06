@@ -1,0 +1,253 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#08111f">
+  <link rel="icon" data-brand-favicon href="assets/favicon.svg">
+  <meta name="description" content="Bytech Costa Rica: tecnología, audio y accesorios.">
+  <title>Bytech Costa Rica | Tecnología</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/styles.css?v=20261206-taxonomy-v3">
+</head>
+<body data-page="home">
+  <div class="announcement">BYTECH COSTA RICA <span>·</span> Tecnología para tu día a día</div>
+
+  <header class="site-header home-site-header">
+    <a class="brand" href="index.html" aria-label="Bytech, inicio">
+      <img class="brand-logo hidden" data-brand-logo alt="Bytech Costa Rica">
+      <span class="brand-copy"><span class="brand-mark">B</span><span class="brand-name">BYTECH<small>COSTA RICA</small></span></span>
+    </a>
+    <nav class="main-nav" aria-label="Navegación principal">
+      <a class="active" href="#inicio">Inicio</a>
+      <a href="#catalogo">Tienda</a>
+      <div class="nav-dropdown" id="categoryNavDropdown">
+        <button class="nav-dropdown-toggle" id="categoryMenuToggle" type="button" aria-expanded="false" aria-controls="categoryMenuPanel">
+          Categorías <span class="nav-chevron" aria-hidden="true">⌄</span>
+        </button>
+        <div class="category-menu-panel" id="categoryMenuPanel" role="menu" hidden>
+          <span class="category-menu-heading">EXPLORÁ POR CATEGORÍA</span>
+          <a class="category-menu-placeholder" href="#catalogo" role="menuitem">Cargando categorías…</a>
+        </div>
+      </div>
+      <a href="#nosotros">Nosotros</a>
+      <a href="search.html?promo=1">Ofertas</a>
+      <a href="#marcas">Marcas</a>
+    </nav>
+    <form class="search-box search-main-box home-search-form" id="searchForm" role="search" action="search.html" method="get" autocomplete="off">
+          <input id="searchInput" name="q" type="search" placeholder="Buscar productos, marcas o categorías..." autocomplete="off" aria-label="Buscar productos, marcas o categorías">
+          <button class="search-submit-button" id="searchSubmitBtn" type="submit" aria-label="Buscar" title="Buscar"><span aria-hidden="true">⌕</span></button>
+          <div class="search-suggestions" id="searchSuggestions" role="listbox" aria-label="Sugerencias de búsqueda" hidden></div>
+        </form>
+    <div class="header-actions">
+      <button class="icon-button header-cart" id="headerCartBtn" type="button" aria-label="Abrir carrito">
+        <span aria-hidden="true">▣</span><span class="cart-count" id="headerCartCount">0</span>
+      </button>
+    </div>
+  </header>
+
+  <main>
+    <section class="hero" id="inicio">
+      <div class="hero-grid"></div>
+      <div class="hero-copy">
+        <p class="eyebrow"><span class="eyebrow-line"></span> EQUIPÁ TU ESPACIO</p>
+        <h1>Tecnología que<br><span>conecta con vos.</span></h1>
+        <p class="hero-description">Descubrí accesorios, audio y tecnología seleccionada para acompañarte todos los días.</p>
+        <div class="hero-actions"><a class="button button-primary" href="#catalogo">Explorar productos <span aria-hidden="true">↗</span></a><a class="button button-outline hero-offers-link" href="search.html?promo=1">Ver promociones <span aria-hidden="true">⌁</span></a></div>
+        <div class="hero-footnote"><span class="status-dot"></span> Envíos a todo el país · Atención por WhatsApp</div>
+      </div>
+      <div class="hero-art" aria-hidden="true">
+        <div class="hero-orbit orbit-one"></div>
+        <div class="hero-orbit orbit-two"></div>
+        <div class="hero-device device-headphones"><span></span><i></i></div>
+        <div class="hero-device device-phone"><span></span><i></i></div>
+        <div class="hero-glow"></div>
+        <div class="hero-art-label">TECH / 2026</div>
+      </div>
+    </section>
+
+    <section class="benefits" aria-label="Beneficios">
+      <div><span class="benefit-icon">✦</span><span><strong>Productos seleccionados</strong><small>Calidad y funcionalidad</small></span></div>
+      <div><span class="benefit-icon">◷</span><span><strong>Atención personalizada</strong><small>Te asesoramos por WhatsApp</small></span></div>
+      <div><span class="benefit-icon">↗</span><span><strong>Envíos a todo el país</strong><small>Coordinamos tu entrega</small></span></div>
+      <div><span class="benefit-icon">₡</span><span><strong>Precios en colones</strong><small>Compra desde Costa Rica</small></span></div>
+    </section>
+
+    <section class="home-explore section-shell" id="explorar-categorias" aria-labelledby="homeCategoriesTitle">
+      <div class="home-section-heading">
+        <div>
+          <p class="eyebrow">EXPLORÁ BYTECH</p>
+          <h2 id="homeCategoriesTitle">Encontrá lo que <span>necesitás.</span></h2>
+          <p class="section-subtitle">Entrá directamente a la categoría y descubrí productos disponibles.</p>
+        </div>
+        <a class="home-section-link" href="#catalogo">Ver todo el catálogo <span aria-hidden="true">↗</span></a>
+      </div>
+      <div class="home-category-grid" id="homeCategoryGrid" aria-live="polite">
+        <div class="home-category-loading">Cargando categorías…</div>
+      </div>
+    </section>
+
+    <section class="home-collection section-shell" id="ofertas" aria-labelledby="homeOffersTitle" hidden>
+      <div class="home-section-heading">
+        <div>
+          <p class="eyebrow">OPORTUNIDADES BYTECH</p>
+          <h2 id="homeOffersTitle">Promociones <span>destacadas.</span></h2>
+          <p class="section-subtitle">Precios especiales en productos seleccionados. Las ofertas se actualizan con el catálogo.</p>
+        </div>
+        <a class="home-section-link" href="search.html?promo=1">Ver todas las promociones <span aria-hidden="true">↗</span></a>
+      </div>
+      <div class="home-products-grid" id="homeOffersGrid"></div>
+    </section>
+
+    <section class="home-collection home-new-arrivals section-shell" id="novedades" aria-labelledby="homeNewTitle" hidden>
+      <div class="home-section-heading">
+        <div>
+          <p class="eyebrow">RECIÉN LLEGADOS</p>
+          <h2 id="homeNewTitle">Novedades <span>en Bytech.</span></h2>
+          <p class="section-subtitle">Lo último que se agregó a nuestra tienda.</p>
+        </div>
+        <a class="home-section-link" href="#catalogo">Explorar catálogo <span aria-hidden="true">↗</span></a>
+      </div>
+      <div class="home-products-grid" id="homeNewGrid"></div>
+    </section>
+
+    <section class="home-brands section-shell" id="marcas" aria-labelledby="homeBrandsTitle" hidden>
+      <div class="home-section-heading">
+        <div>
+          <p class="eyebrow">MARCAS DISPONIBLES</p>
+          <h2 id="homeBrandsTitle">Tus marcas <span>favoritas.</span></h2>
+          <p class="section-subtitle">Explorá los productos disponibles de cada marca.</p>
+        </div>
+      </div>
+      <div class="home-brand-grid" id="homeBrandGrid"></div>
+    </section>
+
+    <section class="catalog-section section-shell" id="catalogo">
+      <div class="section-heading">
+        <div>
+          <p class="eyebrow">CATÁLOGO COMPLETO</p>
+          <h2>Explorá toda la <span>tecnología.</span></h2>
+          <p class="section-subtitle">Compará opciones, revisá disponibilidad y encontrá el accesorio ideal.</p>
+        </div>
+        <div class="catalog-heading-actions">
+          <div class="product-view-switch" role="group" aria-label="Vista de productos">
+            <button class="product-view-button is-active" id="viewGridBtn" type="button" data-view="grid" aria-label="Vista de cuadrícula" aria-pressed="true" title="Vista de cuadrícula"><span aria-hidden="true">▦</span><span>Cuadrícula</span></button>
+            <button class="product-view-button" id="viewListBtn" type="button" data-view="list" aria-label="Vista de lista" aria-pressed="false" title="Vista de lista"><span aria-hidden="true">☷</span><span>Lista</span></button>
+          </div>
+          <div class="catalog-count" id="catalogCount">Cargando catálogo...</div>
+        </div>
+      </div>
+
+      <div class="catalog-toolbar">
+<select id="brandFilter" class="category-select" aria-label="Filtrar por marca">
+          <option value="all">Todas las marcas</option>
+        </select>
+        <select id="sortFilter" class="category-select sort-select" aria-label="Ordenar productos">
+          <option value="featured">Orden alfabético A–Z</option>
+          <option value="recent">Más recientes</option>
+          <option value="price-asc">Precio: menor a mayor</option>
+          <option value="price-desc">Precio: mayor a menor</option>
+          <option value="name">Nombre: A–Z</option>
+        </select>
+        <button id="clearFiltersBtn" class="catalog-reset-button" type="button" aria-label="Limpiar búsqueda y filtros">Limpiar</button>
+      </div>
+
+      <select id="categoryFilter" class="hidden" aria-hidden="true" tabindex="-1"><option value="all">Todas las categorías</option></select>
+      <div class="product-grid" id="productGrid" aria-live="polite">
+        <div class="loading-state"><span class="loader"></span><p>Cargando productos...</p></div>
+      </div>
+      <div class="catalog-pagination" id="catalogPagination" hidden>
+        <span id="catalogShownCount" class="catalog-shown-count"></span>
+        <button id="loadMoreProductsBtn" class="button button-outline catalog-load-more" type="button">Mostrar más productos <span aria-hidden="true">↓</span></button>
+      </div>
+      <div class="catalog-message" id="catalogMessage" role="status"></div>
+    </section>
+
+    <section class="about-strip" id="nosotros">
+      <div class="about-inner">
+        <p class="eyebrow">BYTECH COSTA RICA</p>
+        <h2>La tecnología correcta<br><span>hace la diferencia.</span></h2>
+        <p>¿Tenés dudas sobre un producto? Escribinos y te ayudamos a elegir lo que mejor se adapte a vos.</p>
+        <a class="text-link" id="aboutWhatsapp" href="https://wa.me/50660399665" target="_blank" rel="noopener">Hablemos por WhatsApp <span aria-hidden="true">↗</span></a>
+      </div>
+      <div class="about-decoration" aria-hidden="true">B.</div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="footer-main">
+      <div class="footer-brand-column">
+        <a class="brand footer-brand" href="#inicio" aria-label="Bytech, inicio"><img class="brand-logo hidden" data-brand-logo alt="Bytech Costa Rica"><span class="brand-copy"><span class="brand-mark">B</span><span class="brand-name">BYTECH<small>COSTA RICA</small></span></span></a>
+        <p class="footer-brand-description">Tecnología y accesorios seleccionados, con atención personalizada y envíos a todo Costa Rica.</p>
+        <div class="footer-social" aria-label="Redes sociales de Bytech">
+      <span class="footer-social-title">Seguinos</span>
+      <div class="social-links" id="socialLinks">
+        <a data-social="facebook" href="https://www.facebook.com/share/1Cvpdcpwd8/" target="_blank" rel="noopener noreferrer" aria-label="Facebook" title="Facebook"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13.6 21v-8.2h2.8l.4-3.2h-3.2V7.5c0-.9.3-1.5 1.6-1.5H17V3.1c-.3 0-1.3-.1-2.5-.1-2.5 0-4.2 1.5-4.2 4.3v2.3H7.5v3.2h2.8V21z"/></svg></a>
+        <a data-social="instagram" href="https://www.instagram.com/bytech.cr?jplx=MTRweW5mdjZtcWw5aA==" target="_blank" rel="noopener noreferrer" aria-label="Instagram" title="Instagram"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.2" y="3.2" width="17.6" height="17.6" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.7" cy="6.5" r="1" class="svg-fill"/></svg></a>
+        <a data-social="tiktok" href="https://www.tiktok.com/@bytech.cr?_r=1&amp;_t=ZS-9BvOwPxh1ko" target="_blank" rel="noopener noreferrer" aria-label="TikTok" title="TikTok"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 3h3c.2 2 1.3 3.5 3.2 4.2v3.1a9 9 0 0 1-3.2-1v5.8a6.1 6.1 0 1 1-6.1-6.1c.4 0 .8 0 1.1.1v3.2a3 3 0 1 0 1.9 2.8z"/></svg></a>
+        <a data-social="whatsapp" href="https://wa.me/50660399665" target="_blank" rel="noopener noreferrer" aria-label="WhatsApp" title="WhatsApp"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.5 3.5A11.8 11.8 0 0 0 2 17.7L.5 23.5l6-1.6A11.8 11.8 0 0 0 20.5 3.5ZM12 21a9 9 0 0 1-4.6-1.3l-.3-.2-3.5.9.9-3.4-.2-.4A9 9 0 1 1 12 21Zm5-6.7c-.3-.2-1.7-.9-2-.9s-.5-.2-.7.2-.8.9-1 1.1-.3.2-.6.1a7.3 7.3 0 0 1-2.2-1.4 8.3 8.3 0 0 1-1.5-1.9c-.2-.3 0-.5.1-.6l.5-.6c.2-.2.2-.3.3-.5s0-.4 0-.5l-.9-2c-.2-.5-.5-.4-.7-.4h-.6c-.2 0-.5.1-.8.4s-1.1 1.1-1.1 2.6 1.1 3 1.2 3.2a11 11 0 0 0 4.2 3.7c.6.3 1.1.5 1.5.6.6.2 1.2.2 1.7.1.5-.1 1.7-.7 1.9-1.4.2-.7.2-1.3.1-1.4s-.3-.2-.6-.4Z"/></svg></a>
+        <a data-social="youtube" href="" target="_blank" rel="noopener noreferrer" aria-label="YouTube" title="YouTube" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M23 7.2a3 3 0 0 0-2.1-2.1C19 4.6 12 4.6 12 4.6s-7 0-8.9.5A3 3 0 0 0 1 7.2 31 31 0 0 0 .5 12a31 31 0 0 0 .5 4.8 3 3 0 0 0 2.1 2.1c1.9.5 8.9.5 8.9.5s7 0 8.9-.5a3 3 0 0 0 2.1-2.1 31 31 0 0 0 .5-4.8 31 31 0 0 0-.5-4.8ZM9.8 15.2V8.8l5.5 3.2z"/></svg></a>
+      </div>
+    </div>
+      </div>
+      <div class="footer-links-column">
+        <h3>Explorá</h3>
+        <a href="#inicio">Inicio</a>
+        <a href="#catalogo">Tienda</a>
+        <a href="search.html?promo=1">Promociones</a>
+        <a href="#marcas">Marcas</a>
+      </div>
+      <div class="footer-links-column">
+        <h3>Categorías</h3>
+        <div class="footer-category-links" id="footerCategoryLinks"><span>Ver catálogo</span></div>
+      </div>
+      <div class="footer-contact-column">
+        <h3>¿Necesitás ayuda?</h3>
+        <p>Te asesoramos para elegir el producto que mejor se adapte a vos.</p>
+        <a class="footer-whatsapp-link" id="footerWhatsapp" href="https://wa.me/50660399665" target="_blank" rel="noopener noreferrer">Escribinos por WhatsApp <span aria-hidden="true">↗</span></a>
+        <span class="footer-shipping-note">Envíos a todo el país</span>
+      </div>
+    </div>
+    <div class="footer-bottom">
+      <p>© <span id="currentYear"></span> Bytech Costa Rica. Tecnología para tu día a día.</p>
+      <a class="footer-admin-link" href="admin.html">Administración</a>
+    </div>
+  </footer>
+
+  <button class="cart-fab" id="cartFab" type="button" aria-label="Abrir carrito" aria-expanded="false">
+    <span aria-hidden="true">▣</span><span>Carrito</span><span class="cart-count" id="cartCount">0</span>
+  </button>
+
+  <div class="cart-backdrop" id="cartBackdrop"></div>
+  <aside class="cart-panel" id="cartPanel" aria-label="Carrito de compras" aria-hidden="true">
+    <div class="cart-panel-header">
+      <div><p class="eyebrow">TU SELECCIÓN</p><h2>Mi carrito <span id="cartHeaderCount">(0)</span></h2></div>
+      <button class="icon-button close-cart" id="closeCartBtn" type="button" aria-label="Cerrar carrito">×</button>
+    </div>
+    <div class="cart-items" id="cartItems"></div>
+    <div class="cart-empty" id="cartEmpty"><div class="empty-cart-icon">▣</div><h3>Tu carrito está vacío</h3><p>Agregá productos del catálogo para comenzar.</p><button class="button button-outline" id="continueShoppingBtn" type="button">Seguir viendo</button></div>
+    <div class="cart-checkout" id="cartCheckout">
+      <div class="cart-total-row"><span>Subtotal</span><strong id="subtotal">₡0</strong></div>
+      <div class="cart-total-row total-row"><span>Total</span><strong id="total">₡0</strong></div>
+      <p class="checkout-note">El pedido se enviará por WhatsApp para confirmar disponibilidad, entrega y pago.</p>
+      <div class="buyer-fields">
+        <label>Nombre completo<input id="buyerName" type="text" autocomplete="name" placeholder="Tu nombre"></label>
+        <label>Teléfono<input id="buyerPhone" type="tel" autocomplete="tel" placeholder="8888-8888"></label>
+        <label>Dirección de entrega<input id="buyerAddress" type="text" autocomplete="street-address" placeholder="Provincia, cantón, distrito y señas"></label>
+      </div>
+      <button class="button button-whatsapp" id="whatsappCheckoutBtn" type="button"><span aria-hidden="true">◉</span> Continuar por WhatsApp</button>
+      <button class="clear-cart" id="clearCartBtn" type="button">Vaciar carrito</button>
+    </div>
+  </aside>
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="js/config.js"></script>
+  <script src="js/supabase-client.js"></script>
+  <script src="js/branding.js"></script>
+  <script src="js/store.js?v=20261206-taxonomy-v3"></script>
+</body>
+</html>

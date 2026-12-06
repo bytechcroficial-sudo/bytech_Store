@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#08111f">
+  <meta name="description" content="Detalle de producto de Bytech Costa Rica.">
+  <link rel="icon" data-brand-favicon href="assets/favicon.svg">
+  <title>Producto | Bytech Costa Rica</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/styles.css?v=20261206-taxonomy-v3">
+</head>
+<body class="detail-body">
+  <div class="announcement">BYTECH COSTA RICA <span>·</span> Tecnología para tu día a día</div>
+  <header class="site-header">
+    <a class="brand" href="index.html" aria-label="Bytech, inicio">
+      <img class="brand-logo hidden" data-brand-logo alt="Bytech Costa Rica">
+      <span class="brand-copy"><span class="brand-mark">B</span><span class="brand-name">BYTECH<small>COSTA RICA</small></span></span>
+    </a>
+    <nav class="main-nav" aria-label="Navegación principal">
+      <a href="index.html#inicio">Inicio</a>
+      <a class="active" href="index.html#catalogo">Tienda</a>
+      <a href="index.html#nosotros">Nosotros</a>
+    </nav>
+    <div class="header-actions detail-header-actions">
+      <button class="detail-cart-link detail-cart-open" id="detailHeaderCartBtn" data-detail-cart-trigger type="button" aria-label="Abrir carrito">
+        <span aria-hidden="true">▣</span> Carrito <span class="detail-cart-count" id="detailCartCount">0</span>
+      </button>
+      <a class="detail-back-link" href="index.html#catalogo">← Volver a la tienda</a>
+    </div>
+  </header>
+
+  <main class="product-detail-shell">
+    <a class="detail-breadcrumb" href="index.html#catalogo">← Catálogo</a>
+    <div id="detailLoading" class="detail-state"><span class="loader"></span><p>Cargando información del producto...</p></div>
+    <div id="detailError" class="detail-state hidden" role="alert"></div>
+    <article id="productDetail" class="product-detail hidden">
+      <section class="detail-gallery" aria-label="Imágenes del producto">
+        <div class="detail-main-image-wrap"><img id="detailMainImage" class="detail-main-image" alt=""></div>
+        <div id="detailThumbnails" class="detail-thumbnails"></div>
+      </section>
+      <section class="detail-information">
+        <p id="detailBrand" class="product-brand"></p>
+        <p id="detailCategory" class="detail-category"></p>
+        <span id="detailBadge" class="product-badge hidden"></span>
+        <h1 id="detailTitle" class="detail-title"></h1>
+        <p id="detailSubtitle" class="detail-subtitle"></p>
+        <div id="detailPrice" class="detail-price-block"></div>
+<p id="detailStock" class="detail-stock"></p>
+        <div class="detail-divider"></div>
+        <h2>Descripción</h2>
+        <p id="detailDescription" class="detail-description"></p>
+        <section id="detailFeaturesSection" class="detail-features-section hidden">
+          <h2>Características</h2>
+          <ul id="detailFeatures" class="detail-features"></ul>
+        </section>
+        <p id="detailIdentifier" class="detail-identifier"></p>
+        <div class="detail-purchase-actions">
+          <button id="detailAddToCart" class="button button-primary detail-add-cart" type="button" disabled>
+            <span aria-hidden="true">＋</span> Agregar al carrito
+          </button>
+          <button class="button button-outline detail-view-cart" id="detailViewCart" data-detail-cart-trigger type="button">
+            Ir al carrito <span id="detailCartCountText">(0)</span>
+          </button>
+        </div>
+        <p id="detailCartFeedback" class="detail-cart-feedback" role="status" aria-live="polite"></p>
+        <a id="detailWhatsapp" class="button button-whatsapp detail-whatsapp" href="#" target="_blank" rel="noopener noreferrer">Consultar por WhatsApp ↗</a>
+      </section>
+    </article>
+  </main>
+
+  <footer class="site-footer">
+    <a class="brand footer-brand" href="index.html#inicio"><img class="brand-logo hidden" data-brand-logo alt="Bytech Costa Rica"><span class="brand-copy"><span class="brand-mark">B</span><span class="brand-name">BYTECH<small>COSTA RICA</small></span></span></a>
+    <div class="footer-social" aria-label="Redes sociales de Bytech">
+      <span class="footer-social-title">Seguinos</span>
+      <div class="social-links" id="socialLinks">
+        <a data-social="facebook" href="https://www.facebook.com/share/1Cvpdcpwd8/" target="_blank" rel="noopener noreferrer" aria-label="Facebook" title="Facebook"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13.6 21v-8.2h2.8l.4-3.2h-3.2V7.5c0-.9.3-1.5 1.6-1.5H17V3.1c-.3 0-1.3-.1-2.5-.1-2.5 0-4.2 1.5-4.2 4.3v2.3H7.5v3.2h2.8V21z"/></svg></a>
+        <a data-social="instagram" href="https://www.instagram.com/bytech.cr?jplx=MTRweW5mdjZtcWw5aA==" target="_blank" rel="noopener noreferrer" aria-label="Instagram" title="Instagram"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.2" y="3.2" width="17.6" height="17.6" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.7" cy="6.5" r="1" class="svg-fill"/></svg></a>
+        <a data-social="tiktok" href="https://www.tiktok.com/@bytech.cr?_r=1&amp;_t=ZS-9BvOwPxh1ko" target="_blank" rel="noopener noreferrer" aria-label="TikTok" title="TikTok"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 3h3c.2 2 1.3 3.5 3.2 4.2v3.1a9 9 0 0 1-3.2-1v5.8a6.1 6.1 0 1 1-6.1-6.1c.4 0 .8 0 1.1.1v3.2a3 3 0 1 0 1.9 2.8z"/></svg></a>
+        <a data-social="whatsapp" href="https://wa.me/50660399665" target="_blank" rel="noopener noreferrer" aria-label="WhatsApp" title="WhatsApp"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.5 3.5A11.8 11.8 0 0 0 2 17.7L.5 23.5l6-1.6A11.8 11.8 0 0 0 20.5 3.5ZM12 21a9 9 0 0 1-4.6-1.3l-.3-.2-3.5.9.9-3.4-.2-.4A9 9 0 1 1 12 21Zm5-6.7c-.3-.2-1.7-.9-2-.9s-.5-.2-.7.2-.8.9-1 1.1-.3.2-.6.1a7.3 7.3 0 0 1-2.2-1.4 8.3 8.3 0 0 1-1.5-1.9c-.2-.3 0-.5.1-.6l.5-.6c.2-.2.2-.3.3-.5s0-.4 0-.5l-.9-2c-.2-.5-.5-.4-.7-.4h-.6c-.2 0-.5.1-.8.4s-1.1 1.1-1.1 2.6 1.1 3 1.2 3.2a11 11 0 0 0 4.2 3.7c.6.3 1.1.5 1.5.6.6.2 1.2.2 1.7.1.5-.1 1.7-.7 1.9-1.4.2-.7.2-1.3.1-1.4s-.3-.2-.6-.4Z"/></svg></a>
+        <a data-social="youtube" href="#" target="_blank" rel="noopener noreferrer" aria-label="YouTube" title="YouTube" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M23 7.2a3 3 0 0 0-2.1-2.1C19 4.6 12 4.6 12 4.6s-7 0-8.9.5A3 3 0 0 0 1 7.2 31 31 0 0 0 .5 12a31 31 0 0 0 .5 4.8 3 3 0 0 0 2.1 2.1c1.9.5 8.9.5 8.9.5s7 0 8.9-.5a3 3 0 0 0 2.1-2.1 31 31 0 0 0 .5-4.8 31 31 0 0 0-.5-4.8ZM9.8 15.2V8.8l5.5 3.2z"/></svg></a>
+      </div>
+    </div>
+    <p>© <span id="detailYear"></span> Bytech Costa Rica. Tecnología para tu día a día.</p>
+    <a class="footer-admin-link" href="admin.html">Administración</a>
+  </footer>
+
+  <div class="cart-backdrop" id="detailCartBackdrop"></div>
+  <aside class="cart-panel" id="detailCartPanel" aria-label="Carrito de compras" aria-hidden="true">
+    <div class="cart-panel-header">
+      <div><p class="eyebrow">TU SELECCIÓN</p><h2>Mi carrito <span id="detailCartHeaderCount">(0)</span></h2></div>
+      <button class="icon-button close-cart" id="detailCloseCartBtn" type="button" aria-label="Cerrar carrito">×</button>
+    </div>
+    <div class="cart-items" id="detailCartItems"></div>
+    <div class="cart-empty" id="detailCartEmpty"><div class="empty-cart-icon">▣</div><h3>Tu carrito está vacío</h3><p>Agregá productos del catálogo para comenzar.</p><button class="button button-outline" id="detailContinueShoppingBtn" type="button">Seguir viendo</button></div>
+    <div class="cart-checkout hidden" id="detailCartCheckout">
+      <div class="cart-total-row"><span>Subtotal</span><strong id="detailCartSubtotal">₡0</strong></div>
+      <div class="cart-total-row total-row"><span>Total</span><strong id="detailCartTotal">₡0</strong></div>
+      <p class="checkout-note">El pedido se enviará por WhatsApp para confirmar disponibilidad, entrega y pago.</p>
+      <div class="buyer-fields">
+        <label>Nombre completo<input id="detailBuyerName" type="text" autocomplete="name" placeholder="Tu nombre"></label>
+        <label>Teléfono<input id="detailBuyerPhone" type="tel" autocomplete="tel" placeholder="8888-8888"></label>
+        <label>Dirección de entrega<input id="detailBuyerAddress" type="text" autocomplete="street-address" placeholder="Provincia, cantón, distrito y señas"></label>
+      </div>
+      <button class="button button-whatsapp" id="detailWhatsappCheckoutBtn" type="button">Continuar por WhatsApp</button>
+      <button class="clear-cart" id="detailClearCartBtn" type="button">Vaciar carrito</button>
+    </div>
+  </aside>
+  <div class="toast" id="detailToast" role="status" aria-live="polite"></div>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="js/config.js"></script>
+  <script src="js/supabase-client.js"></script>
+  <script src="js/branding.js"></script>
+  <script src="js/product-detail.js?v=20261206-taxonomy-v3"></script>
+</body>
+</html>
