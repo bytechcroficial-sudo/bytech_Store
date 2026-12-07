@@ -1,0 +1,31 @@
+BYTECH — ACTUALIZACIÓN DE EXPERIENCIA Y EDITOR DE PORTADA
+
+CONTENIDO PRINCIPAL
+- Editor de portada con bloques plegables: banners, colecciones de productos y bloques informativos.
+- Selector de productos con miniaturas, buscador y límite de productos por colección.
+- Sección inferior de contacto editable y opcional.
+- Promociones destacadas y marcas favoritas configurables.
+- Efectos estacionales: Navidad, otoño, verano y primavera.
+- Paginación del catálogo para mostrar 12 productos por tanda.
+- Barra de búsqueda persistente en la página de producto.
+- Productos relacionados al final de la ficha.
+- Enlaces de navegación que se ocultan cuando se desactiva la sección Nosotros.
+- Pie de página sin un listado largo de categorías.
+- Imágenes del catálogo, galerías y tarjetas con ajuste proporcional (contain).
+
+INSTALACIÓN
+1. Descargá y extraé el ZIP.
+2. Subí el contenido completo de esta carpeta directamente a la raíz del repositorio de GitHub Pages, donde debe quedar index.html.
+3. Reemplazá los archivos de la versión anterior. Conservá la configuración de js/config.js si contiene las credenciales públicas de tu proyecto Supabase.
+4. No requiere una nueva migración SQL: la configuración de portada se guarda en store_settings, clave homepage_layout, que ya utiliza el proyecto.
+5. Esperá el despliegue y recargá con Ctrl + F5.
+
+NOTAS
+- Las imágenes de banner cargadas desde el editor se guardan en Supabase Storage, bucket bytech-assets. El bucket debe permitir obtener URL pública, igual que las imágenes de productos.
+- Los productos del catálogo se muestran en tandas de 12; el botón Mostrar más carga las siguientes tandas.
+- Los bloques de colección permiten elegir hasta 8 productos. La portada admite hasta 10 bloques personalizados.
+- La barra de búsqueda en la ficha de producto utiliza navegación GET a search.html y funciona con Enter o con el botón de lupa.
+- Los productos relacionados se seleccionan automáticamente por subcategoría, marca y categoría principal. Si no hay suficientes coincidencias, se completa con otros productos publicados.
+- No se modificó el esquema ni se ejecutó una migración de Supabase.
+- El editor también permite modificar u ocultar el bloque principal (texto y dos botones) y la franja de beneficios.
+- La sección inferior de contacto se puede editar u ocultar desde el mismo editor.

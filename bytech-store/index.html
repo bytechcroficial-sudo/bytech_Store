@@ -10,7 +10,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="css/styles.css?v=20261206-admin-layout-v2">
+  <link rel="stylesheet" href="css/styles.css?v=20261207-byte-refine-v8">
 </head>
 <body data-page="home">
   <div class="announcement">BYTECH COSTA RICA <span>·</span> Tecnología para tu día a día</div>
@@ -32,7 +32,7 @@
           <a class="category-menu-placeholder" href="#catalogo" role="menuitem">Cargando categorías…</a>
         </div>
       </div>
-      <a href="#nosotros">Nosotros</a>
+      <a href="#nosotros" id="navAboutLink">Nosotros</a>
       <a href="search.html?promo=1">Ofertas</a>
       <a href="#marcas" id="brandsNavLink">Marcas</a>
     </nav>
@@ -52,10 +52,10 @@
     <section class="hero" id="inicio">
       <div class="hero-grid"></div>
       <div class="hero-copy">
-        <p class="eyebrow"><span class="eyebrow-line"></span> EQUIPÁ TU ESPACIO</p>
-        <h1>Tecnología que<br><span>conecta con vos.</span></h1>
-        <p class="hero-description">Descubrí accesorios, audio y tecnología seleccionada para acompañarte todos los días.</p>
-        <div class="hero-actions"><a class="button button-primary" href="#catalogo">Explorar productos <span aria-hidden="true">↗</span></a><a class="button button-outline hero-offers-link" href="search.html?promo=1">Ver promociones <span aria-hidden="true">⌁</span></a></div>
+        <p class="eyebrow"><span class="eyebrow-line"></span> <span id="heroEyebrow">EQUIPÁ TU ESPACIO</span></p>
+        <h1 id="heroTitle">Tecnología que<br><span id="heroAccent">conecta con vos.</span></h1>
+        <p class="hero-description" id="heroDescription">Descubrí accesorios, audio y tecnología seleccionada para acompañarte todos los días.</p>
+        <div class="hero-actions"><a class="button button-primary" id="heroPrimaryLink" href="#catalogo"><span id="heroPrimaryText">Explorar productos</span> <span aria-hidden="true">↗</span></a><a class="button button-outline hero-offers-link" id="heroSecondaryLink" href="search.html?promo=1"><span id="heroSecondaryText">Ver promociones</span> <span aria-hidden="true">⌁</span></a></div>
         <div class="hero-footnote"><span class="status-dot"></span> Envíos a todo el país · Atención por WhatsApp</div>
       </div>
       <div class="hero-art" aria-hidden="true">
@@ -68,12 +68,14 @@
       </div>
     </section>
 
-    <section class="benefits" aria-label="Beneficios">
+    <section class="benefits" id="homeBenefits" aria-label="Beneficios">
       <div><span class="benefit-icon">✦</span><span><strong>Productos seleccionados</strong><small>Calidad y funcionalidad</small></span></div>
       <div><span class="benefit-icon">◷</span><span><strong>Atención personalizada</strong><small>Te asesoramos por WhatsApp</small></span></div>
       <div><span class="benefit-icon">↗</span><span><strong>Envíos a todo el país</strong><small>Coordinamos tu entrega</small></span></div>
       <div><span class="benefit-icon">₡</span><span><strong>Precios en colones</strong><small>Compra desde Costa Rica</small></span></div>
     </section>
+
+    <div id="homeDynamicBlocks" aria-live="polite"></div>
 
     <section class="home-collection section-shell" id="ofertas" aria-labelledby="homeOffersTitle" hidden>
       <div class="home-section-heading">
@@ -87,18 +89,7 @@
       <div class="home-products-grid" id="homeOffersGrid"></div>
     </section>
 
-    <section class="home-collection home-custom-section section-shell" id="homeCustomSection" aria-labelledby="homeCustomTitle" hidden>
-      <div class="home-section-heading">
-        <div>
-          <p class="eyebrow" id="homeCustomEyebrow">BYTECH</p>
-          <h2 id="homeCustomTitle">Una selección <span id="homeCustomAccent">especial.</span></h2>
-          <p class="section-subtitle" id="homeCustomSubtitle"></p>
-          <p class="home-custom-body" id="homeCustomBody" hidden></p>
-        </div>
-        <a class="home-section-link" id="homeCustomLink" href="#catalogo" hidden></a>
-      </div>
-      <div class="home-products-grid" id="homeCustomGrid"></div>
-    </section>
+
 
     <section class="home-brands section-shell" id="marcas" aria-labelledby="homeBrandsTitle" hidden>
       <div class="home-section-heading">
@@ -154,10 +145,10 @@
 
     <section class="about-strip" id="nosotros">
       <div class="about-inner">
-        <p class="eyebrow">BYTECH COSTA RICA</p>
-        <h2>La tecnología correcta<br><span>hace la diferencia.</span></h2>
-        <p>¿Tenés dudas sobre un producto? Escribinos y te ayudamos a elegir lo que mejor se adapte a vos.</p>
-        <a class="text-link" id="aboutWhatsapp" href="https://wa.me/50660399665" target="_blank" rel="noopener">Hablemos por WhatsApp <span aria-hidden="true">↗</span></a>
+        <p class="eyebrow" id="aboutEyebrow">BYTECH COSTA RICA</p>
+        <h2 id="aboutTitle">La tecnología correcta<br><span id="aboutAccent">hace la diferencia.</span></h2>
+        <p id="aboutSubtitle">¿Tenés dudas sobre un producto? Escribinos y te ayudamos a elegir lo que mejor se adapte a vos.</p>
+        <a class="text-link" id="aboutWhatsapp" href="https://wa.me/50660399665" target="_blank" rel="noopener"><span id="aboutLinkText">Hablemos por WhatsApp</span> <span aria-hidden="true">↗</span></a>
       </div>
       <div class="about-decoration" aria-hidden="true">B.</div>
     </section>
@@ -181,17 +172,10 @@
       </div>
       <div class="footer-links-column">
         <h3>Explorá</h3>
-        <a href="#inicio">Inicio</a>
+        <a href="#inicio" id="homeNavStartLink">Inicio</a>
         <a href="#catalogo">Tienda</a>
         <a href="search.html?promo=1">Promociones</a>
         <a href="#marcas" id="footerBrandsLink">Marcas</a>
-      </div>
-      <div class="footer-links-column footer-category-column">
-        <h3>Categorías</h3>
-        <details class="footer-category-disclosure">
-          <summary>Ver categorías disponibles <span aria-hidden="true">⌄</span></summary>
-          <div class="footer-category-links" id="footerCategoryLinks"><span>Ver catálogo</span></div>
-        </details>
       </div>
       <div class="footer-contact-column">
         <h3>¿Necesitás ayuda?</h3>
@@ -238,6 +222,7 @@
   <script src="js/config.js"></script>
   <script src="js/supabase-client.js"></script>
   <script src="js/branding.js"></script>
-  <script src="js/store.js?v=20261206-admin-layout-v2"></script>
+  <script src="js/seasonal-theme.js?v=20261207-byte-refine-v8"></script>
+  <script src="js/store.js?v=20261207-byte-refine-v8"></script>
 </body>
 </html>

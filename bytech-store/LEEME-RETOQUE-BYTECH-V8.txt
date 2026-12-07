@@ -1,0 +1,18 @@
+BYTECH — RETOQUE VISUAL V8
+
+CAMBIOS
+- Se recupera la tipografía original: DM Sans para texto y Space Grotesk para títulos.
+- Se eliminan los tonos dorados/cálidos de las vistas de temporada. Navidad, otoño, verano y primavera mantienen la paleta azul, cian y violeta de Bytech.
+- No se muestra un rótulo o nombre de temporada en la tienda pública. La temporada es únicamente un efecto visual global.
+- La ficha de producto se simplifica: galería limpia, metadatos claros, precio/compra en un módulo discreto, descripción y características sin tarjetas innecesarias y sugerencias de productos al final.
+- Se mantiene la búsqueda superior, carrito y compra por WhatsApp.
+- El editor de banners mantiene los dos modos: solo imagen panorámica e imagen con texto integrado. La previsualización refleja el modo y las modificaciones de texto.
+- El banner se integra con el ancho y el fondo del sitio, sin parecer una imagen pegada en un documento.
+
+INSTALACIÓN
+1. Extraer el ZIP.
+2. Subir el contenido directamente a la raíz del repositorio GitHub Pages.
+3. Conservar js/config.js con la configuración actual de Supabase y WhatsApp.
+4. Esperar el despliegue y actualizar el navegador con Ctrl + F5.
+
+No se requiere SQL nuevo.

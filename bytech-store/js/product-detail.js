@@ -266,19 +266,150 @@
     showPrice(product); setGallery(imageList(product), product.title || "Producto Bytech");
     const features = Array.isArray(product.features) ? product.features : [];
     const list = $("detailFeatures"); list.replaceChildren();
-    features.forEach(feature => { const li = document.createElement("li"); const strong = document.createElement("strong"); strong.textContent = feature.title || "Detalle"; const span = document.createElement("span"); span.textContent = feature.text || ""; li.append(strong, span); list.appendChild(li); });
+    features.forEach((feature, index) => {
+      const li = document.createElement("li");
+      li.className = "detail-feature-card";
+      const copy = document.createElement("div");
+      copy.className = "detail-feature-copy";
+      const strong = document.createElement("strong");
+      strong.textContent = feature?.title || "Detalle";
+      const span = document.createElement("span");
+      span.textContent = feature?.text || "";
+      copy.append(strong, span);
+      li.appendChild(copy);
+      list.appendChild(li);
+    });
     $("detailFeaturesSection").classList.toggle("hidden", features.length === 0);
     document.title = `${product.title} | Bytech Costa Rica`;
     $("detailLoading").classList.add("hidden"); $("detailError").classList.add("hidden"); $("productDetail").classList.remove("hidden");
   }
+  function createRelatedProductCard(product) {
+    const values = pricing(product);
+    const card = document.createElement("article");
+    card.className = "related-product-card";
+    const link = document.createElement("a");
+    link.className = "related-product-image-wrap";
+    link.href = `producto.html?slug=${encodeURIComponent(product.slug)}`;
+    link.setAttribute("aria-label", `Ver ${product.title || "producto"}`);
+    const images = normalizedImages(product);
+    if (images.length) {
+      const image = document.createElement("img");
+      image.src = images[0];
+      image.alt = product.title || "Producto Bytech";
+      image.loading = "lazy";
+      image.decoding = "async";
+      image.onerror = () => { image.remove(); link.classList.add("no-related-image"); link.textContent = "BYTECH"; };
+      link.appendChild(image);
+    } else {
+      link.classList.add("no-related-image");
+      link.textContent = "BYTECH";
+    }
+
+    const content = document.createElement("div");
+    content.className = "related-product-info";
+    const brand = document.createElement("p");
+    brand.className = "related-product-brand";
+    brand.textContent = product.brand || "BYTECH";
+    const title = document.createElement("h3");
+    const titleLink = document.createElement("a");
+    titleLink.href = `producto.html?slug=${encodeURIComponent(product.slug)}`;
+    titleLink.textContent = product.title || "Producto";
+    title.appendChild(titleLink);
+    const priceRow = document.createElement("div");
+    priceRow.className = "related-product-price-row";
+    const price = document.createElement("strong");
+    price.className = values.hasDiscount ? "related-product-price sale" : "related-product-price";
+    price.textContent = currency.format(values.current);
+    priceRow.appendChild(price);
+    if (values.hasDiscount) {
+      const before = document.createElement("del");
+      before.className = "related-product-normal-price";
+      before.textContent = currency.format(values.normal);
+      priceRow.appendChild(before);
+    }
+    const action = document.createElement("a");
+    action.className = "related-product-action";
+    action.href = `producto.html?slug=${encodeURIComponent(product.slug)}`;
+    action.textContent = "Ver producto ↗";
+    content.append(brand, title, priceRow, action);
+    card.append(link, content);
+    return card;
+  }
+
+  async function loadRelatedProducts(client, product) {
+    const section = $("relatedProductsSection");
+    const grid = $("relatedProductsGrid");
+    if (!section || !grid || !product) return;
+    section.hidden = true;
+    grid.replaceChildren();
+    const fields = "id,slug,title,brand,parent_category,category,price,normal_price,discount_price,stock,image,images,created_at";
+    const collected = new Map();
+    const fetchMatches = async (column, value, limit = 16) => {
+      if (!value) return;
+      try {
+        const { data, error } = await client.from("products")
+          .select(fields).eq("status", "active").eq(column, value).neq("id", product.id)
+          .order("created_at", { ascending: false }).limit(limit);
+        if (error) throw error;
+        (data || []).forEach(item => collected.set(String(item.id), item));
+      } catch (error) {
+        console.warn(`No se pudieron cargar sugerencias por ${column}.`, error);
+      }
+    };
+
+    await fetchMatches("category", product.category, 16);
+    if (collected.size < 8) await fetchMatches("brand", product.brand, 16);
+    if (collected.size < 4) await fetchMatches("parent_category", product.parent_category, 16);
+
+    let suggestions = [...collected.values()];
+    if (suggestions.length < 4) {
+      try {
+        const { data, error } = await client.from("products")
+          .select(fields).eq("status", "active").neq("id", product.id)
+          .order("created_at", { ascending: false }).limit(60);
+        if (error) throw error;
+        (data || []).forEach(item => { if (!collected.has(String(item.id))) suggestions.push(item); });
+      } catch (error) {
+        console.warn("No se pudieron cargar sugerencias adicionales.", error);
+      }
+    }
+
+    const categoryKey = String(product.category || "").toLocaleLowerCase("es");
+    const brandKey = String(product.brand || "").toLocaleLowerCase("es");
+    const parentKey = String(product.parent_category || "").toLocaleLowerCase("es");
+    suggestions.sort((a, b) => {
+      const score = item => (String(item.category || "").toLocaleLowerCase("es") === categoryKey ? 4 : 0)
+        + (String(item.brand || "").toLocaleLowerCase("es") === brandKey ? 3 : 0)
+        + (String(item.parent_category || "").toLocaleLowerCase("es") === parentKey ? 1 : 0);
+      return score(b) - score(a);
+    });
+
+    suggestions.slice(0, 4).forEach(item => grid.appendChild(createRelatedProductCard(item)));
+    section.hidden = grid.children.length === 0;
+  }
+
+  async function syncDetailHomeNavigation(client) {
+    const aboutLink = $("detailAboutNavLink");
+    if (!aboutLink) return;
+    try {
+      const { data, error } = await client.from("store_settings").select("value").eq("key", "homepage_layout").maybeSingle();
+      if (error) throw error;
+      if (!data?.value) return;
+      const layout = typeof data.value === "string" ? JSON.parse(data.value) : data.value;
+      aboutLink.hidden = layout?.about?.enabled === false;
+    } catch (error) {
+      console.warn("No se pudo sincronizar el enlace de Nosotros.", error);
+    }
+  }
+
   async function init() {
     const slug = new URLSearchParams(window.location.search).get("slug");
     if (!slug) return setError("No se indicó el identificador del producto. Volvé al catálogo y seleccioná un producto.");
     try {
       const db = window.getBytechSupabase();
-      await Promise.all([window.loadBytechBranding?.(db), loadSocials(db)]);
+      await Promise.all([window.loadBytechBranding?.(db), loadSocials(db), syncDetailHomeNavigation(db), window.BYTECH_SEASONAL?.ready || Promise.resolve()]);
       const { data, error } = await db.from("products")
-        .select("id,slug,title,brand,category,price,normal_price,discount_price,discount_percentage,stock,status,badge,subtitle,description,image,images,whatsapp_text,features")
+        .select("id,slug,title,brand,parent_category,category,price,normal_price,discount_price,discount_percentage,stock,status,badge,subtitle,description,image,images,whatsapp_text,features")
         .eq("slug", slug).eq("status", "active").maybeSingle();
       if (error) throw error;
       if (!data) return setError("No encontramos ese producto. Puede que haya sido retirado o que el enlace ya no esté disponible.");
@@ -287,10 +418,16 @@
       const stock = Number(data.stock) || 0;
       text("detailStock", stock > 0 ? `${stock} unidades disponibles` : "Actualmente agotado");
       $("detailStock").classList.toggle("out", stock <= 0);
+      const catalogStatus = $("detailCatalogStatus");
+      if (catalogStatus) {
+        catalogStatus.classList.toggle("is-out", stock <= 0);
+        catalogStatus.lastChild.textContent = stock > 0 ? " DISPONIBLE" : " AGOTADO";
+      }
       $("detailAddToCart").disabled = stock <= 0;
       $("detailAddToCart").dataset.originalLabel = stock > 0 ? "＋ Agregar al carrito" : "Producto agotado";
       $("detailAddToCart").textContent = $("detailAddToCart").dataset.originalLabel;
       updateWhatsappLink();
+      void loadRelatedProducts(db, data);
     } catch (error) {
       console.error("Error cargando detalle del producto:", error);
       setError(error.message || "No se pudo cargar el producto. Revisá la conexión e intentá nuevamente.");

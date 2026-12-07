@@ -41,9 +41,16 @@
   let visibleLimit = PRODUCTS_PER_PAGE;
   let productViewMode = safeStorageGet(PRODUCT_VIEW_KEY) === "list" ? "list" : "grid";
   const DEFAULT_HOMEPAGE_LAYOUT = {
+    hero: { enabled: true, eyebrow: "EQUIPÁ TU ESPACIO", title: "Tecnología que", accent: "conecta con vos.", description: "Descubrí accesorios, audio y tecnología seleccionada para acompañarte todos los días.", primary_text: "Explorar productos", primary_url: "#catalogo", secondary_text: "Ver promociones", secondary_url: "search.html?promo=1" },
+    benefits_enabled: true,
     promotions: { enabled: true, eyebrow: "OPORTUNIDADES BYTECH", title: "Promociones", accent: "destacadas.", subtitle: "Precios especiales en productos seleccionados.", product_ids: [] },
     custom: { enabled: false, type: "products", eyebrow: "BYTECH", title: "Una selección", accent: "especial.", subtitle: "", body: "", product_ids: [], link_text: "", link_url: "" },
-    brands: { enabled: true, eyebrow: "MARCAS DISPONIBLES", title: "Marcas", accent: "seleccionadas.", subtitle: "Una selección de marcas disponibles en Bytech.", brand_names: [], max_items: 6 }
+    brands: { enabled: false, eyebrow: "MARCAS DISPONIBLES", title: "Marcas", accent: "seleccionadas.", subtitle: "Una selección de marcas disponibles en Bytech.", brand_names: [], max_items: 6 },
+    about: { enabled: true, eyebrow: "BYTECH COSTA RICA", title: "La tecnología correcta", accent: "hace la diferencia.", subtitle: "¿Tenés dudas sobre un producto? Escribinos y te ayudamos a elegir lo que mejor se adapte a vos.", link_text: "Hablemos por WhatsApp" },
+    seasonal_theme: "none",
+    section_order: ["blocks", "promotions", "brands", "catalog", "about"],
+    section_visibility: { blocks: true, promotions: true, brands: false, catalog: true, about: true },
+    blocks: []
   };
   let homepageLayout = JSON.parse(JSON.stringify(DEFAULT_HOMEPAGE_LAYOUT));
   let homepageLayoutConfigured = false;
@@ -114,6 +121,7 @@
       await window.loadBytechBranding?.(supabaseClient);
       await loadSocialLinks();
       await loadHomepageLayout();
+      applySeasonalTheme(homepageLayout.seasonal_theme || "none");
       const { data, error } = await supabaseClient
         .from("products")
         .select("id, slug, title, brand, parent_category, category, price, normal_price, discount_price, discount_percentage, stock, status, badge, subtitle, description, image, images, gallery_base, whatsapp_text, features, created_at")
@@ -255,11 +263,37 @@
       const saved = JSON.parse(data.value);
       if (!saved || typeof saved !== "object") return;
       homepageLayoutConfigured = true;
-      ["promotions", "custom", "brands"].forEach(key => {
+      ["hero", "promotions", "custom", "brands", "about"].forEach(key => {
         if (saved[key] && typeof saved[key] === "object") {
           homepageLayout[key] = { ...homepageLayout[key], ...saved[key] };
         }
       });
+      homepageLayout.benefits_enabled = saved.benefits_enabled !== false;
+      homepageLayout.seasonal_theme = ["none", "christmas", "autumn", "summer", "spring"].includes(saved.seasonal_theme) ? saved.seasonal_theme : "none";
+      const sectionKeys = ["blocks", "promotions", "brands", "catalog", "about"];
+      const savedOrder = Array.isArray(saved.section_order) ? saved.section_order.filter(key => sectionKeys.includes(key)) : [];
+      homepageLayout.section_order = [...new Set([...savedOrder, ...DEFAULT_HOMEPAGE_LAYOUT.section_order])];
+      homepageLayout.section_visibility = { ...DEFAULT_HOMEPAGE_LAYOUT.section_visibility, ...(saved.section_visibility && typeof saved.section_visibility === "object" ? saved.section_visibility : {}) };
+      if (!saved.section_visibility && saved.brands?.enabled === true) homepageLayout.section_visibility.brands = true;
+      if (Array.isArray(saved.blocks)) {
+        homepageLayout.blocks = saved.blocks;
+      } else if (saved.custom && saved.custom.enabled === true) {
+        // Migra en memoria la sección personalizada de la versión anterior al nuevo editor por bloques.
+        homepageLayout.blocks = [{
+          id: "legacy-custom",
+          type: saved.custom.type === "text" ? "text" : "products",
+          enabled: true,
+          eyebrow: saved.custom.eyebrow || "BYTECH",
+          title: saved.custom.title || "Una selección",
+          accent: saved.custom.accent || "",
+          subtitle: saved.custom.subtitle || "",
+          body: saved.custom.body || "",
+          image_url: "",
+          link_text: saved.custom.link_text || "",
+          link_url: saved.custom.link_url || "",
+          product_ids: Array.isArray(saved.custom.product_ids) ? saved.custom.product_ids : []
+        }];
+      }
     } catch (error) {
       console.warn("No se pudo cargar la personalización de la página principal; se usarán los valores predeterminados.", error);
     }
@@ -414,27 +448,256 @@
     }
   }
 
+  function isSafeStoreLink(value) {
+    return /^(https:\/\/|\/|#|[a-z0-9_-]+\.html)/i.test(String(value || "").trim());
+  }
+
+  function applySeasonalTheme(theme) {
+    const allowed = ["christmas", "autumn", "summer", "spring"];
+    const selected = allowed.includes(theme) ? theme : "none";
+    if (window.BYTECH_SEASONAL?.apply) {
+      window.BYTECH_SEASONAL.apply(selected);
+      return;
+    }
+    const body = document.body;
+    document.querySelectorAll(".seasonal-ribbon, .season-name, .seasonal-name, .seasonal-label, .season-indicator").forEach(node => node.remove());
+    body.dataset.season = selected;
+    body.classList.remove("season-christmas", "season-autumn", "season-summer", "season-spring");
+    document.getElementById("seasonalAtmosphere")?.remove();
+    if (selected === "none") return;
+    const glyphs = {
+      christmas: ["❄", "✧", "❄", "✦", "❅", "✧", "❄", "✦"],
+      autumn: ["❧", "✦", "❧", "✧", "❧", "✦", "❧", "✧"],
+      summer: ["☼", "✦", "✧", "☼", "✧", "✦", "☼", "✧"],
+      spring: ["✿", "✧", "❀", "✿", "✦", "❀", "✧", "✿"]
+    }[selected];
+    const overlay = document.createElement("div");
+    overlay.id = "seasonalAtmosphere";
+    overlay.className = `seasonal-atmosphere seasonal-atmosphere-${selected}`;
+    overlay.setAttribute("aria-hidden", "true");
+    glyphs.forEach((glyph, index) => {
+      const particle = document.createElement("span");
+      particle.className = "seasonal-particle";
+      particle.textContent = glyph;
+      particle.style.left = `${5 + index * 12.5}%`;
+      particle.style.animationDelay = `${(index % 4) * -2.1}s`;
+      particle.style.animationDuration = `${16 + (index % 4) * 2.5}s`;
+      particle.style.fontSize = `${13 + (index % 3) * 5}px`;
+      overlay.appendChild(particle);
+    });
+    body.classList.add(`season-${selected}`);
+    body.appendChild(overlay);
+  }
+
+  function arrangeHomepageSections() {
+    if (document.body?.dataset.page !== "home") return;
+    const main = document.querySelector("body[data-page='home'] > main");
+    if (!main) return;
+    const nodes = {
+      blocks: $("homeDynamicBlocks"),
+      promotions: $("ofertas"),
+      brands: $("marcas"),
+      catalog: $("catalogo"),
+      about: $("nosotros")
+    };
+    const order = Array.isArray(homepageLayout.section_order) ? homepageLayout.section_order : DEFAULT_HOMEPAGE_LAYOUT.section_order;
+    order.forEach(key => { if (nodes[key]) main.appendChild(nodes[key]); });
+  }
+
+  function makeHomeHeading(block) {
+    const heading = document.createElement("div");
+    heading.className = "home-section-heading";
+    const copy = document.createElement("div");
+    const eyebrow = textElement("p", "eyebrow", block.eyebrow || "BYTECH");
+    const title = document.createElement("h2");
+    title.append(document.createTextNode(`${String(block.title || "").trim()} `));
+    if (block.accent) title.appendChild(textElement("span", "", block.accent));
+    const subtitle = textElement("p", "section-subtitle", block.subtitle || "");
+    subtitle.hidden = !String(block.subtitle || "").trim();
+    copy.append(eyebrow, title, subtitle);
+    heading.appendChild(copy);
+    const linkText = String(block.link_text || "").trim();
+    const linkUrl = String(block.link_url || "").trim();
+    if (linkText && isSafeStoreLink(linkUrl)) {
+      const link = textElement("a", "home-section-link", `${linkText} ↗`);
+      link.href = linkUrl;
+      heading.appendChild(link);
+    }
+    return heading;
+  }
+
+  function renderDynamicHomeBlocks() {
+    const container = $("homeDynamicBlocks");
+    if (!container) return;
+    const isVisible = homepageLayout.section_visibility?.blocks !== false;
+    container.hidden = !isVisible;
+    container.replaceChildren();
+    if (!isVisible) return;
+    const blocks = Array.isArray(homepageLayout.blocks) ? homepageLayout.blocks : [];
+
+    blocks.filter(block => block && block.enabled !== false).forEach(block => {
+      const type = ["banner", "products", "text"].includes(block.type) ? block.type : "text";
+      const title = String(block.title || "").trim();
+      const body = String(block.body || "").trim();
+      const linkText = String(block.link_text || "").trim();
+      const linkUrl = String(block.link_url || "").trim();
+      const validLink = linkText && isSafeStoreLink(linkUrl);
+
+      if (type === "banner") {
+        if (!block.image_url || !/^https?:\/\//i.test(String(block.image_url))) return;
+        const mode = block.banner_mode === "image" || (!block.banner_mode && !title && !String(block.subtitle || "").trim()) ? "image" : "overlay";
+        const section = document.createElement("section");
+        section.className = `home-banner-block section-shell ${mode === "image" ? "home-banner--image" : "home-banner--overlay"}`;
+        const visual = document.createElement("div");
+        visual.className = "home-banner-visual";
+        const image = document.createElement("img");
+        image.src = String(block.image_url);
+        image.alt = String(block.alt_text || title || "Banner de Bytech");
+        image.loading = "lazy";
+        image.decoding = "async";
+        image.onerror = () => section.remove();
+        visual.appendChild(image);
+
+        if (mode === "image") {
+          if (linkUrl && isSafeStoreLink(linkUrl)) {
+            const link = document.createElement("a");
+            link.className = "home-banner-image-link";
+            link.href = linkUrl;
+            link.setAttribute("aria-label", image.alt || "Ver contenido destacado");
+            link.appendChild(visual);
+            section.appendChild(link);
+          } else {
+            section.appendChild(visual);
+          }
+        } else {
+          const copy = document.createElement("div");
+          copy.className = "home-banner-copy";
+          if (String(block.eyebrow || "").trim()) copy.appendChild(textElement("p", "eyebrow", block.eyebrow));
+          const heading = document.createElement("h2");
+          heading.append(document.createTextNode(`${title} `));
+          if (block.accent) heading.appendChild(textElement("span", "", block.accent));
+          if (title || block.accent) copy.appendChild(heading);
+          if (block.subtitle) copy.appendChild(textElement("p", "home-banner-description", block.subtitle));
+          if (validLink) {
+            const link = textElement("a", "button button-primary", `${linkText} ↗`);
+            link.href = linkUrl;
+            copy.appendChild(link);
+          }
+          section.append(visual, copy);
+        }
+        container.appendChild(section);
+        return;
+      }
+
+      if (type === "products") {
+        const chosen = Array.isArray(block.product_ids)
+          ? block.product_ids.map(id => products.find(product => String(product.id) === String(id))).filter(Boolean)
+          : [];
+        if (!chosen.length) return;
+        const section = document.createElement("section");
+        section.className = "home-collection home-block-collection section-shell";
+        section.appendChild(makeHomeHeading(block));
+        const grid = document.createElement("div");
+        grid.className = "home-products-grid";
+        chosen.slice(0, 8).forEach(product => grid.appendChild(createProductCard(product)));
+        section.appendChild(grid);
+        container.appendChild(section);
+        return;
+      }
+
+      if (type === "text" && (body || title)) {
+        const section = document.createElement("section");
+        section.className = "home-info-block section-shell";
+        section.appendChild(makeHomeHeading(block));
+        if (body) section.appendChild(textElement("p", "home-info-body", body));
+        if (validLink) {
+          const link = textElement("a", "text-link home-info-link", `${linkText} ↗`);
+          link.href = linkUrl;
+          section.appendChild(link);
+        }
+        container.appendChild(section);
+      }
+    });
+  }
+
   function renderHomeShowcases() {
+    const aboutEnabled = homepageLayout.about?.enabled !== false;
+    document.querySelectorAll('a[href="index.html#nosotros"], a[href="#nosotros"]').forEach(link => { link.hidden = !aboutEnabled; });
     if (document.body?.dataset.page !== "home") return;
 
+    const heroConfig = homepageLayout.hero || DEFAULT_HOMEPAGE_LAYOUT.hero;
     const promoConfig = homepageLayout.promotions || DEFAULT_HOMEPAGE_LAYOUT.promotions;
-    const customConfig = homepageLayout.custom || DEFAULT_HOMEPAGE_LAYOUT.custom;
     const brandConfig = homepageLayout.brands || DEFAULT_HOMEPAGE_LAYOUT.brands;
+    const aboutConfig = homepageLayout.about || DEFAULT_HOMEPAGE_LAYOUT.about;
+    applySeasonalTheme(homepageLayout.seasonal_theme || "none");
 
-    // The default umbrella category is intentionally omitted from the storefront.
+    const heroSection = $("inicio");
+    if (heroSection) {
+      heroSection.hidden = heroConfig.enabled === false;
+      const heroEyebrow = $("heroEyebrow");
+      const heroTitle = $("heroTitle");
+      const heroAccent = $("heroAccent");
+      const heroDescription = $("heroDescription");
+      const setHeroTitle = () => {
+        if (!heroTitle) return;
+        const textNode = [...heroTitle.childNodes].find(node => node.nodeType === Node.TEXT_NODE);
+        if (textNode) textNode.nodeValue = `${String(heroConfig.title || "")} `;
+        if (heroAccent) heroAccent.textContent = String(heroConfig.accent || "");
+      };
+      if (heroEyebrow) heroEyebrow.textContent = String(heroConfig.eyebrow || "BYTECH");
+      setHeroTitle();
+      if (heroDescription) { heroDescription.textContent = String(heroConfig.description || ""); heroDescription.hidden = !String(heroConfig.description || "").trim(); }
+      const primary = $("heroPrimaryLink");
+      if (primary) {
+        primary.href = isSafeStoreLink(heroConfig.primary_url) ? heroConfig.primary_url : "#catalogo";
+        const label = $("heroPrimaryText"); if (label) label.textContent = String(heroConfig.primary_text || "");
+        primary.hidden = !String(heroConfig.primary_text || "").trim();
+      }
+      const secondary = $("heroSecondaryLink");
+      if (secondary) {
+        secondary.href = isSafeStoreLink(heroConfig.secondary_url) ? heroConfig.secondary_url : "search.html?promo=1";
+        const label = $("heroSecondaryText"); if (label) label.textContent = String(heroConfig.secondary_text || "");
+        secondary.hidden = !String(heroConfig.secondary_text || "").trim();
+      }
+    }
+    const benefitsSection = $("homeBenefits");
+    if (benefitsSection) benefitsSection.hidden = homepageLayout.benefits_enabled === false;
+    const homeNavStart = $("homeNavStartLink");
+    const footerHome = $("footerHomeLink");
+    if (homeNavStart) homeNavStart.hidden = heroConfig.enabled === false;
+    if (footerHome) footerHome.hidden = heroConfig.enabled === false;
+
+    const aboutSection = $("nosotros");
+    const aboutNavLink = $("navAboutLink");
+    const showAbout = aboutConfig.enabled !== false && homepageLayout.section_visibility?.about !== false;
+    if (aboutSection) {
+      aboutSection.hidden = !showAbout;
+      applyHomeHeading("about", aboutConfig);
+      const aboutLinkText = $("aboutLinkText");
+      if (aboutLinkText) aboutLinkText.textContent = String(aboutConfig.link_text || "Hablemos por WhatsApp");
+      const aboutLink = $("aboutWhatsapp");
+      if (aboutLink) aboutLink.hidden = !String(aboutConfig.link_text || "").trim();
+    }
+    if (aboutNavLink) aboutNavLink.hidden = !showAbout;
+
     const categorySection = $("explorar-categorias");
     if (categorySection) categorySection.remove();
+
+    renderDynamicHomeBlocks();
 
     const offers = products.filter(product => pricingFor(product).hasDiscount)
       .sort((a, b) => pricingFor(b).percentage - pricingFor(a).percentage || currentPrice(a) - currentPrice(b));
     const selectedOffers = Array.isArray(promoConfig.product_ids) && promoConfig.product_ids.length
       ? promoConfig.product_ids.map(id => products.find(product => String(product.id) === String(id))).filter(product => product && pricingFor(product).hasDiscount)
-      : (homepageLayoutConfigured ? offers.slice(0, 4) : offers.slice(0, 4));
+      : offers.slice(0, 4);
     const offersSection = $("ofertas");
     const offersGrid = $("homeOffersGrid");
     const heroOffersLink = document.querySelector(".hero-offers-link");
-    const showOffers = promoConfig.enabled !== false && selectedOffers.length > 0;
-    if (heroOffersLink) heroOffersLink.hidden = !showOffers;
+    const showOffers = promoConfig.enabled !== false && homepageLayout.section_visibility?.promotions !== false && selectedOffers.length > 0;
+    if (heroOffersLink) {
+      const secondaryIsPromotionLink = /(?:^|[?&])promo=1(?:&|$)/i.test(String(heroConfig.secondary_url || ""));
+      heroOffersLink.hidden = !String(heroConfig.secondary_text || "").trim() || (secondaryIsPromotionLink && !showOffers);
+    }
     if (offersSection && offersGrid) {
       offersSection.hidden = !showOffers;
       applyHomeHeading("homeOffers", promoConfig);
@@ -442,36 +705,10 @@
       selectedOffers.slice(0, 8).forEach(product => offersGrid.appendChild(createProductCard(product)));
     }
 
-    const customSection = $("homeCustomSection");
-    const customGrid = $("homeCustomGrid");
-    const customBody = $("homeCustomBody");
-    const customLink = $("homeCustomLink");
-    const customIsProducts = customConfig.type !== "text";
-    const customProducts = Array.isArray(customConfig.product_ids)
-      ? customConfig.product_ids.map(id => products.find(product => String(product.id) === String(id))).filter(Boolean)
-      : [];
-    const showCustom = customConfig.enabled === true && (customIsProducts ? customProducts.length > 0 : Boolean(String(customConfig.body || "").trim()));
-    if (customSection && customGrid) {
-      customSection.hidden = !showCustom;
-      customSection.classList.toggle("home-custom-text-mode", !customIsProducts);
-      applyHomeHeading("homeCustom", customConfig);
-      customGrid.replaceChildren();
-      if (customIsProducts) customProducts.slice(0, 8).forEach(product => customGrid.appendChild(createProductCard(product)));
-      if (customBody) {
-        customBody.textContent = String(customConfig.body || "");
-        customBody.hidden = customIsProducts || !showCustom;
-      }
-      if (customLink) {
-        const linkText = String(customConfig.link_text || "").trim();
-        const linkUrl = String(customConfig.link_url || "").trim();
-        const safeLink = /^(https:\/\/|\/|#|[a-z0-9_-]+\.html)/i.test(linkUrl);
-        customLink.hidden = !linkText || !safeLink;
-        if (!customLink.hidden) {
-          customLink.textContent = `${linkText} ↗`;
-          customLink.href = linkUrl;
-        }
-      }
-    }
+    // La sección anterior de contenido fijo se desactiva; ahora el administrador
+    // controla varios bloques independientes en #homeDynamicBlocks.
+    const legacyCustom = $("homeCustomSection");
+    if (legacyCustom) legacyCustom.remove();
 
     const brandGrid = $("homeBrandGrid");
     const brandSection = $("marcas");
@@ -479,11 +716,9 @@
       .sort((a, b) => a.localeCompare(b, "es"));
     const requestedBrands = Array.isArray(brandConfig.brand_names) ? brandConfig.brand_names : [];
     const brandLimit = Math.max(1, Math.min(10, Number(brandConfig.max_items) || 6));
-    const selectedBrands = (requestedBrands.length
-      ? requestedBrands.filter(name => availableBrands.includes(name))
-      : availableBrands).slice(0, brandLimit);
+    const selectedBrands = (requestedBrands.length ? requestedBrands.filter(name => availableBrands.includes(name)) : availableBrands).slice(0, brandLimit);
     if (brandGrid && brandSection) {
-      brandSection.hidden = brandConfig.enabled === false || selectedBrands.length === 0;
+      brandSection.hidden = brandConfig.enabled !== true || homepageLayout.section_visibility?.brands === false || selectedBrands.length === 0;
       applyHomeHeading("homeBrands", brandConfig);
       brandGrid.replaceChildren();
       selectedBrands.forEach(brand => {
@@ -498,29 +733,9 @@
       if (navLink) navLink.hidden = brandSection.hidden;
       if (footerLink) footerLink.hidden = brandSection.hidden;
     }
-
-    const footerCategories = $("footerCategoryLinks");
-    if (footerCategories) {
-      footerCategories.replaceChildren();
-      const nonGeneralParents = [...new Set(products.map(product => String(product.parent_category || "General").trim()).filter(parent => parent && normalizeSearchText(parent) !== "general"))]
-        .sort((a, b) => categoryLabel(a).localeCompare(categoryLabel(b), "es"));
-      if (nonGeneralParents.length) {
-        nonGeneralParents.forEach(parent => {
-          const link = textElement("a", "", categoryLabel(parent));
-          link.href = `category.html?category=${encodeURIComponent(parent)}`;
-          footerCategories.appendChild(link);
-        });
-      } else {
-        const subcategories = [...new Set(products.map(product => String(product.category || "").trim()).filter(Boolean))]
-          .sort((a, b) => categoryLabel(a).localeCompare(categoryLabel(b), "es"));
-        subcategories.forEach(subcategory => {
-          const link = textElement("a", "", categoryLabel(subcategory));
-          link.href = `category.html?category=General&subcategory=${encodeURIComponent(subcategory)}`;
-          footerCategories.appendChild(link);
-        });
-      }
-      if (!footerCategories.children.length) footerCategories.appendChild(textElement("span", "", "Ver catálogo"));
-    }
+    const catalogSection = $("catalogo");
+    if (catalogSection) catalogSection.hidden = homepageLayout.section_visibility?.catalog === false;
+    arrangeHomepageSections();
   }
 
   function renderCategoryBrandFilters() {

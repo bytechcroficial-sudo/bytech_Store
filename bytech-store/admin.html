@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="css/styles.css?v=20261206-admin-layout-v2">
+  <link rel="stylesheet" href="css/styles.css?v=20261207-byte-refine-v8">
 </head>
 <body class="admin-body">
   <main class="admin-shell">
@@ -112,6 +112,17 @@
           </div>
         </details>
 
+          <details class="admin-card admin-disclosure" id="adminCatalogDisclosure">
+            <summary class="admin-disclosure-summary">
+              <span class="admin-disclosure-title">Inventario de productos<small>Buscar, filtrar, editar, duplicar o eliminar productos</small></span>
+              <span class="admin-disclosure-meta" id="productTotal">0 productos</span>
+              <span class="admin-disclosure-chevron" aria-hidden="true"></span>
+            </summary>
+            <div class="admin-disclosure-content">
+              <div class="admin-toolbar"><input id="adminSearch" type="search" placeholder="Buscar producto..." aria-label="Buscar producto"><select id="adminStatusFilter" aria-label="Filtrar estado"><option value="all">Todos</option><option value="active">Publicados</option><option value="inactive">Ocultos</option></select></div>
+              <div id="adminProductList" class="admin-product-list"><p class="admin-hint">Cargando productos...</p></div>
+            </div>
+          </details>
         <aside class="admin-panel">
           <section class="admin-card homepage-editor-entry">
             <div class="admin-section-header"><div><h2>Personalizar página principal</h2><p class="admin-hint">Elegí qué mostrar en la tienda, qué productos destacar y cómo presentar las marcas.</p></div></div>
@@ -155,17 +166,6 @@
                 </div>
               </div>
               <p id="catalogOptionsStatus" class="admin-status" role="status"></p>
-            </div>
-          </details>
-          <details class="admin-card admin-disclosure" id="adminCatalogDisclosure">
-            <summary class="admin-disclosure-summary">
-              <span class="admin-disclosure-title">Inventario de productos<small>Buscar, filtrar, editar, duplicar o eliminar productos</small></span>
-              <span class="admin-disclosure-meta" id="productTotal">0 productos</span>
-              <span class="admin-disclosure-chevron" aria-hidden="true"></span>
-            </summary>
-            <div class="admin-disclosure-content">
-              <div class="admin-toolbar"><input id="adminSearch" type="search" placeholder="Buscar producto..." aria-label="Buscar producto"><select id="adminStatusFilter" aria-label="Filtrar estado"><option value="all">Todos</option><option value="active">Publicados</option><option value="inactive">Ocultos</option></select></div>
-              <div id="adminProductList" class="admin-product-list"><p class="admin-hint">Cargando productos...</p></div>
             </div>
           </details>
           <details class="admin-card admin-disclosure" id="importCatalogDisclosure">
@@ -234,6 +234,6 @@
   <script src="js/config.js"></script>
   <script src="js/supabase-client.js"></script>
   <script src="js/branding.js"></script>
-  <script src="js/admin.js?v=20261206-admin-layout-v2"></script>
+  <script src="js/admin.js?v=20261207-byte-refine-v6"></script>
 </body>
 </html>
