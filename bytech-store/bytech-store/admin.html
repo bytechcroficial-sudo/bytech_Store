@@ -1,0 +1,239 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#08111f">
+  <link rel="icon" data-brand-favicon href="assets/favicon.svg">
+  <title>Administración | Bytech Costa Rica</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/styles.css?v=20261207-byte-refine-v8">
+</head>
+<body class="admin-body">
+  <main class="admin-shell">
+    <header class="admin-topbar">
+      <a class="brand" href="index.html"><img class="brand-logo hidden" data-brand-logo alt="Bytech Costa Rica"><span class="brand-copy"><span class="brand-mark">B</span><span class="brand-name">BYTECH<small>COSTA RICA</small></span></span></a>
+      <div class="admin-top-actions"><a class="back-link" href="index.html">← Ver tienda</a><button id="logoutBtn" class="admin-button hidden" type="button">Cerrar sesión</button></div>
+    </header>
+
+    <section id="loginSection" class="admin-card login-card">
+      <p class="eyebrow">ÁREA PRIVADA</p>
+      <h1 class="admin-title">Administración</h1>
+      <p class="admin-subtitle">Ingresá con el usuario administrador creado en Supabase.</p>
+      <form id="loginForm" class="admin-form" style="margin-top:22px">
+        <div class="admin-field"><label for="loginEmail">Correo electrónico</label><input id="loginEmail" type="email" autocomplete="username" required placeholder="admin@tudominio.com"></div>
+        <div class="admin-field"><label for="loginPassword">Contraseña</label><input id="loginPassword" type="password" autocomplete="current-password" required placeholder="Tu contraseña"></div>
+        <button class="admin-button primary" id="loginBtn" type="submit">Ingresar al panel</button>
+        <p id="loginStatus" class="admin-status" role="status"></p>
+      </form>
+      <button class="admin-button" id="forgotPasswordBtn" type="button" style="margin-top:10px">¿Olvidaste tu contraseña?</button>
+      <p class="admin-hint">Las cuentas se crean desde Supabase Authentication. El registro público de usuarios no es necesario para esta tienda.</p>
+    </section>
+
+    <section id="requestResetSection" class="admin-card login-card hidden">
+      <p class="eyebrow">RECUPERAR ACCESO</p>
+      <h1 class="admin-title">Restablecer contraseña</h1>
+      <p class="admin-subtitle">Ingresá el correo asociado a tu usuario administrador. Te enviaremos un enlace para crear una contraseña nueva.</p>
+      <form id="requestResetForm" class="admin-form" style="margin-top:22px">
+        <div class="admin-field"><label for="resetEmail">Correo electrónico</label><input id="resetEmail" type="email" autocomplete="email" required placeholder="admin@tudominio.com"></div>
+        <button class="admin-button primary" id="sendResetBtn" type="submit">Enviar enlace de recuperación</button>
+        <p id="resetRequestStatus" class="admin-status" role="status"></p>
+      </form>
+      <button class="admin-button" id="backToLoginBtn" type="button">Volver al inicio de sesión</button>
+    </section>
+
+    <section id="changePasswordSection" class="admin-card login-card hidden">
+      <p class="eyebrow">NUEVA CONTRASEÑA</p>
+      <h1 class="admin-title">Elegí una contraseña nueva</h1>
+      <p class="admin-subtitle">El enlace fue validado. Escribí y confirmá tu nueva contraseña.</p>
+      <form id="changePasswordForm" class="admin-form" style="margin-top:22px">
+        <div class="admin-field"><label for="newPassword">Nueva contraseña</label><input id="newPassword" type="password" autocomplete="new-password" minlength="8" required placeholder="Mínimo 8 caracteres"></div>
+        <div class="admin-field"><label for="confirmPassword">Confirmar contraseña</label><input id="confirmPassword" type="password" autocomplete="new-password" minlength="8" required placeholder="Repetí la contraseña"></div>
+        <button class="admin-button primary" id="saveNewPasswordBtn" type="submit">Guardar nueva contraseña</button>
+        <p id="changePasswordStatus" class="admin-status" role="status"></p>
+      </form>
+    </section>
+
+    <section id="dashboardSection" class="hidden">
+      <div class="admin-topbar" style="margin-bottom:20px">
+        <div><p class="eyebrow">PANEL DE CONTROL</p><h1 class="admin-title">Productos e inventario</h1><p class="admin-subtitle">Los cambios se guardan directamente en la base de datos.</p></div>
+        <div class="admin-top-actions"><span id="adminEmail" class="back-link"></span></div>
+      </div>
+      <div class="admin-layout">
+        <details class="admin-card admin-disclosure admin-product-editor-disclosure" id="productEditorDisclosure">
+          <summary class="admin-disclosure-summary">
+            <span class="admin-disclosure-title" id="productEditorSummaryTitle">Agregar o editar producto<small>Formulario de producto, precios, imágenes y características</small></span>
+            <span class="admin-disclosure-chevron" aria-hidden="true"></span>
+          </summary>
+          <div class="admin-disclosure-content admin-product-editor-content">
+          <div class="admin-section-header"><h2 id="formTitle">Agregar producto</h2><span id="editingBadge" class="product-badge hidden">EDITANDO</span></div>
+          <form id="productForm" class="admin-form">
+            <div class="form-grid three">
+              <div class="admin-field"><label for="slug">Slug / identificador numérico</label><input id="slug" type="text" inputmode="numeric" required maxlength="18" placeholder="10001"><small class="admin-hint">Se genera automáticamente; podés modificarlo. Debe ser único y contener al menos 5 dígitos.</small></div>
+              <div class="admin-field"><label for="title">Nombre del producto</label><input id="title" required maxlength="180" placeholder="KZ Acoustics Libra"></div>
+              <div class="admin-field"><label for="brand">Marca</label><input id="brandSearch" class="option-search" type="search" placeholder="⌕ Buscar entre las marcas..." autocomplete="off" aria-label="Buscar marcas"><select id="brand" required><option value="">Cargando marcas...</option><option value="__add_new__">＋ Agregar nueva marca</option></select></div>
+            </div>
+            <div class="form-grid three">
+              <div class="admin-field"><label for="parentCategory">Categoría principal</label><input id="parentCategorySearch" class="option-search" type="search" placeholder="⌕ Buscar categorías..." autocomplete="off" aria-label="Buscar categorías principales"><select id="parentCategory" required><option value="">Cargando categorías...</option><option value="__add_new__">＋ Agregar categoría principal</option></select></div>
+              <div class="admin-field"><label for="category">Subcategoría</label><input id="categorySearch" class="option-search" type="search" placeholder="⌕ Buscar subcategorías..." autocomplete="off" aria-label="Buscar subcategorías"><select id="category" required><option value="">Seleccioná primero una categoría</option><option value="__add_new__">＋ Agregar subcategoría</option></select></div>
+              <div class="admin-field"><label for="normalPrice">Precio normal (₡)</label><input id="normalPrice" type="number" min="0" step="1" required placeholder="100000"></div>
+            </div>
+            <div class="form-grid three">
+              <div class="admin-field"><label for="discountPrice">Precio con descuento (₡)</label><input id="discountPrice" type="number" min="0" step="1" placeholder="80000"><small class="admin-hint">Dejalo vacío si el producto no tiene descuento.</small></div>
+              <div class="admin-field"><label for="stock">Stock</label><input id="stock" type="number" min="0" step="1" required placeholder="5"></div>
+              <div class="admin-field"><label>Descuento calculado</label><div id="discountPreview" class="discount-preview">Sin descuento</div></div>
+            </div>
+            <div class="form-grid three">
+              <div class="admin-field"><label for="status">Estado</label><select id="status"><option value="active">Publicado</option><option value="inactive">Oculto</option></select></div>
+              <div class="admin-field"><label for="badge">Etiqueta (opcional)</label><input id="badge" maxlength="50" placeholder="Nuevo / Más vendido"></div>
+              <div class="admin-field"><label for="subtitle">Subtítulo</label><input id="subtitle" maxlength="180" placeholder="Audio de alta resolución"></div>
+            </div>
+            <div class="admin-field"><label for="description">Descripción</label><textarea id="description" placeholder="Descripción y detalles del producto"></textarea></div>
+            <div class="form-grid two">
+              <div class="admin-field"><label for="imageFiles">Agregar imágenes a la galería</label><input id="imageFiles" type="file" accept="image/png,image/jpeg,image/webp" multiple><p class="admin-hint">Agrega fotos nuevas sin quitar las que ya existen. Máximo 8 imágenes en total, 8 MB cada una.</p></div>
+              <div class="admin-field"><label for="replaceImageFiles">Reemplazar galería completa</label><input id="replaceImageFiles" type="file" accept="image/png,image/jpeg,image/webp" multiple><p class="admin-hint">Usá esta opción solo cuando quieras sustituir todas las fotos actuales por un conjunto nuevo.</p></div>
+            </div>
+            <div class="form-grid two">
+              <div class="admin-field"><label for="image">O pegar URL de imagen</label><input id="image" placeholder="https://... (opcional)"></div>
+              <div class="admin-field"><label for="galleryBase">Carpeta de galería</label><input id="galleryBase" placeholder="Se genera automáticamente" readonly></div>
+            </div>
+            <div id="productImagePreview" class="image-preview-grid" aria-live="polite"><p class="admin-hint">Las imágenes seleccionadas aparecerán aquí.</p></div>
+            <p class="admin-hint">En cada miniatura podés elegir la portada, cambiar solamente esa imagen o quitarla. Los cambios se aplican al guardar el producto.</p>
+            <div class="admin-field"><label>Características (features)</label><div id="featuresContainer" class="feature-list"></div><div><button id="addFeatureBtn" class="admin-button" type="button">+ Agregar característica</button></div><p class="admin-hint">Cada característica tiene un título y un texto corto. Se conserva como una lista JSON en Supabase.</p></div>
+            <div class="admin-actions">
+              <button class="admin-button primary" id="saveBtn" type="submit">Guardar producto</button>
+              <button class="admin-button" id="cancelBtn" type="button">Cancelar</button>
+              <button class="admin-button danger hidden" id="deleteCurrentBtn" type="button">Eliminar</button>
+            </div>
+            <p id="formStatus" class="admin-status" role="status"></p>
+          </form>
+          </div>
+        </details>
+
+          <details class="admin-card admin-disclosure" id="adminCatalogDisclosure">
+            <summary class="admin-disclosure-summary">
+              <span class="admin-disclosure-title">Inventario de productos<small>Buscar, filtrar, editar, duplicar o eliminar productos</small></span>
+              <span class="admin-disclosure-meta" id="productTotal">0 productos</span>
+              <span class="admin-disclosure-chevron" aria-hidden="true"></span>
+            </summary>
+            <div class="admin-disclosure-content">
+              <div class="admin-toolbar"><input id="adminSearch" type="search" placeholder="Buscar producto..." aria-label="Buscar producto"><select id="adminStatusFilter" aria-label="Filtrar estado"><option value="all">Todos</option><option value="active">Publicados</option><option value="inactive">Ocultos</option></select></div>
+              <div id="adminProductList" class="admin-product-list"><p class="admin-hint">Cargando productos...</p></div>
+            </div>
+          </details>
+        <aside class="admin-panel">
+          <section class="admin-card homepage-editor-entry">
+            <div class="admin-section-header"><div><h2>Personalizar página principal</h2><p class="admin-hint">Elegí qué mostrar en la tienda, qué productos destacar y cómo presentar las marcas.</p></div></div>
+            <a class="admin-button primary homepage-editor-link" href="homepage-admin.html">Abrir editor de página principal <span aria-hidden="true">↗</span></a>
+          </section>
+          <details class="admin-card admin-disclosure" id="catalogOptionsDisclosure">
+            <summary class="admin-disclosure-summary">
+              <span class="admin-disclosure-title">Marcas y categorías<small>Crear, renombrar, buscar o eliminar opciones</small></span>
+              <span class="admin-disclosure-chevron" aria-hidden="true"></span>
+            </summary>
+            <div class="admin-disclosure-content">
+              <p class="admin-hint">Administrá la estructura Categoría principal → Subcategoría → Marca. Las categorías antiguas se conservarán como subcategorías dentro de «General». Los productos deben tener una categoría principal y una subcategoría.</p>
+              <div class="catalog-option-groups catalog-taxonomy-groups">
+                <div class="catalog-option-group">
+                  <h3>Categorías principales</h3>
+                  <form id="createParentCategoryForm" class="catalog-create-form">
+                    <input id="newParentCategoryName" type="text" maxlength="80" placeholder="Nueva categoría principal" aria-label="Nombre de categoría principal">
+                    <button class="admin-button primary" type="submit">Agregar</button>
+                  </form>
+                  <input id="parentCategoryManagementSearch" class="catalog-search" type="search" placeholder="Buscar categoría..." autocomplete="off" aria-label="Buscar categoría principal">
+                  <div id="parentCategoryOptionsList" class="catalog-option-list"><p class="admin-hint">Cargando categorías...</p></div>
+                </div>
+                <div class="catalog-option-group">
+                  <h3>Subcategorías</h3>
+                  <form id="createSubcategoryForm" class="catalog-create-form catalog-create-form-stack">
+                    <select id="newSubcategoryParent" aria-label="Categoría principal para la subcategoría" required><option value="">Elegí categoría principal</option></select>
+                    <input id="newSubcategoryName" type="text" maxlength="80" placeholder="Nueva subcategoría" aria-label="Nombre de subcategoría" required>
+                    <button class="admin-button primary" type="submit">Agregar subcategoría</button>
+                  </form>
+                  <input id="categoryManagementSearch" class="catalog-search" type="search" placeholder="Buscar subcategoría..." autocomplete="off" aria-label="Buscar subcategoría">
+                  <div id="categoryOptionsList" class="catalog-option-list"><p class="admin-hint">Cargando subcategorías...</p></div>
+                </div>
+                <div class="catalog-option-group">
+                  <h3>Marcas</h3>
+                  <form id="createBrandForm" class="catalog-create-form">
+                    <input id="newBrandName" type="text" maxlength="80" placeholder="Nueva marca" aria-label="Nombre de marca">
+                    <button class="admin-button primary" type="submit">Agregar</button>
+                  </form>
+                  <input id="brandManagementSearch" class="catalog-search" type="search" placeholder="Buscar marca..." autocomplete="off" aria-label="Buscar marca para administrar">
+                  <div id="brandOptionsList" class="catalog-option-list"><p class="admin-hint">Cargando marcas...</p></div>
+                </div>
+              </div>
+              <p id="catalogOptionsStatus" class="admin-status" role="status"></p>
+            </div>
+          </details>
+          <details class="admin-card admin-disclosure" id="importCatalogDisclosure">
+            <summary class="admin-disclosure-summary">
+              <span class="admin-disclosure-title">Importar y exportar catálogo<small>Plantillas, Excel y CSV</small></span>
+              <span class="admin-disclosure-chevron" aria-hidden="true"></span>
+            </summary>
+            <div class="admin-disclosure-content">
+              <p class="admin-hint">Descargá una plantilla, exportá el catálogo o importá un archivo Excel (.xlsx) o CSV. Se incluyen los datos principales, precios, inventario, imágenes y características de cada producto.</p>
+              <div class="admin-import-actions">
+                <button class="admin-button" id="downloadTemplateBtn" type="button">Descargar plantilla</button>
+                <button class="admin-button" id="exportExcelBtn" type="button">Exportar Excel</button>
+                <button class="admin-button" id="exportCsvBtn" type="button">Exportar CSV</button>
+              </div>
+              <div class="admin-field" style="margin-top:14px"><label for="importFile">Archivo para importar (.xlsx, .xls o .csv)</label><input id="importFile" type="file" accept=".xlsx,.xls,.csv,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel"><label class="admin-check-label"><input id="updateExistingImport" type="checkbox"> Actualizar productos cuando el identificador ya exista</label><button class="admin-button primary" id="importProductsBtn" type="button">Importar productos</button><p id="importStatus" class="admin-status" role="status"></p></div>
+              <p class="admin-hint">Si no marcás «Actualizar», los identificadores existentes se omiten para evitar sobrescribir productos por accidente. Las imágenes del archivo deben ser URLs públicas; para imágenes locales, usá la carga de fotografías del formulario.</p>
+            </div>
+          </details>
+          <details class="admin-card admin-disclosure" id="logoSettingsDisclosure">
+            <summary class="admin-disclosure-summary">
+              <span class="admin-disclosure-title">Actualizar logo de la tienda<small>Cambiar la imagen de marca</small></span>
+              <span class="admin-disclosure-chevron" aria-hidden="true"></span>
+            </summary>
+            <div class="admin-disclosure-content">
+              <p class="admin-hint">Seleccioná el logo de Bytech para mostrarlo en el encabezado, pie de página, panel de administración y pestaña del navegador.</p>
+              <form id="logoForm" class="admin-form">
+                <div class="admin-field"><label for="logoFile">Archivo del logo (PNG, JPG o WebP)</label><input id="logoFile" type="file" accept="image/png,image/jpeg,image/webp" required><p class="admin-hint">Recomendado: PNG transparente, horizontal y de hasta 5 MB.</p></div>
+                <div class="logo-preview-wrap"><img id="logoPreview" class="logo-preview hidden" alt="Vista previa del logo"><span id="logoPreviewEmpty" class="admin-hint">Todavía no hay un logo cargado.</span></div>
+                <button class="admin-button primary" id="saveLogoBtn" type="submit">Guardar logo</button>
+                <p id="logoStatus" class="admin-status" role="status"></p>
+              </form>
+            </div>
+          </details>
+          <details class="admin-card admin-disclosure" id="socialSettingsDisclosure">
+            <summary class="admin-disclosure-summary">
+              <span class="admin-disclosure-title">Actualizar redes sociales<small>Editar Facebook, Instagram, TikTok y WhatsApp</small></span>
+              <span class="admin-disclosure-chevron" aria-hidden="true"></span>
+            </summary>
+            <div class="admin-disclosure-content">
+              <p class="admin-hint">Configurá los enlaces que se mostrarán en el pie de página de la tienda.</p>
+              <form id="socialForm" class="admin-form">
+                <div class="admin-field"><label for="socialFacebook">Facebook</label><input id="socialFacebook" type="url" placeholder="https://facebook.com/tu-marca"></div>
+                <div class="admin-field"><label for="socialInstagram">Instagram</label><input id="socialInstagram" type="url" placeholder="https://instagram.com/tu-marca"></div>
+                <div class="admin-field"><label for="socialTikTok">TikTok</label><input id="socialTikTok" type="url" placeholder="https://tiktok.com/@tu-marca"></div>
+                <div class="admin-field"><label for="socialWhatsapp">WhatsApp</label><input id="socialWhatsapp" type="url" placeholder="https://wa.me/506..." required></div>
+                <div class="admin-field"><label for="socialYoutube">YouTube (opcional)</label><input id="socialYoutube" type="url" placeholder="https://youtube.com/@tu-marca"></div>
+                <button class="admin-button primary" id="saveSocialBtn" type="submit">Guardar redes sociales</button>
+                <p id="socialStatus" class="admin-status" role="status"></p>
+              </form>
+            </div>
+          </details>
+          <section class="admin-card admin-info-card">
+            <h2>Información importante</h2>
+            <p class="admin-hint">Los productos activos se muestran automáticamente en la tienda. Los productos ocultos permanecen guardados en Supabase, pero no aparecen al público.</p>
+            <p class="admin-hint">El stock se administra manualmente. Como el checkout se realiza por WhatsApp y no se registra una orden en la web, el inventario no se descuenta automáticamente.</p>
+            <p class="admin-hint">Las imágenes seleccionadas se suben a Supabase Storage y quedan asociadas al producto. La imagen marcada como portada se utiliza en el catálogo y las restantes aparecen en la galería.</p>
+            <p class="admin-hint">El descuento se calcula con base en el precio normal y el precio rebajado. El porcentaje no se digita manualmente.</p>
+          </section>
+        </aside>
+      </div>
+    </section>
+  </main>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <script src="js/config.js"></script>
+  <script src="js/supabase-client.js"></script>
+  <script src="js/branding.js"></script>
+  <script src="js/admin.js?v=20261207-byte-refine-v6"></script>
+</body>
+</html>
