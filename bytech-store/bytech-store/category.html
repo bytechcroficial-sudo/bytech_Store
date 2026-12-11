@@ -2,7 +2,7 @@
 <html lang="es">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#08111f">
   <meta name="description" content="Explorá productos por categoría en Bytech Costa Rica. Filtrá por marca y encontrá tecnología y accesorios.">
   <link rel="icon" data-brand-favicon href="assets/favicon.svg">
@@ -10,11 +10,11 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="css/styles.css?v=20261207-byte-refine-v8">
+  <link rel="stylesheet" href="css/styles.css?v=20261211-header-search-v16">
 </head>
 <body data-page="category">
   <div class="announcement">BYTECH COSTA RICA <span>·</span> Tecnología para tu día a día</div>
-  <header class="site-header">
+  <header class="site-header shared-site-header">
     <a class="brand" href="index.html" aria-label="Bytech, inicio">
       <img class="brand-logo hidden" data-brand-logo alt="Bytech Costa Rica">
       <span class="brand-copy"><span class="brand-mark">B</span><span class="brand-name">BYTECH<small>COSTA RICA</small></span></span>
@@ -33,6 +33,10 @@
       </div>
       <a href="index.html#nosotros" id="pageAboutNavLink">Nosotros</a>
     </nav>
+    <form class="search-box search-main-box shared-search-form" id="categoryHeaderSearchForm" role="search" action="search.html" method="get" autocomplete="off">
+      <input id="categoryHeaderSearchInput" name="q" type="search" placeholder="Buscar productos, marcas o categorías..." autocomplete="off" aria-label="Buscar productos, marcas o categorías">
+      <button class="search-submit-button" type="submit" aria-label="Buscar" title="Buscar"><span aria-hidden="true">⌕</span></button>
+    </form>
     <div class="header-actions">
       <button class="icon-button header-cart" id="headerCartBtn" type="button" aria-label="Abrir carrito">
         <span aria-hidden="true">▣</span><span class="cart-count" id="headerCartCount">0</span>
@@ -94,11 +98,6 @@
 
         <section class="category-results" aria-label="Productos de la categoría">
           <div class="catalog-toolbar category-toolbar">
-            <form class="search-box search-results-search" id="searchForm" role="search" action="search.html" method="get" autocomplete="off">
-              <span aria-hidden="true">⌕</span>
-              <input id="searchInput" name="q" type="search" placeholder="Buscar en esta categoría…" autocomplete="off" aria-label="Buscar productos">
-              <button class="search-submit-button" id="searchSubmitBtn" type="submit">Buscar <span aria-hidden="true">↗</span></button>
-            </form>
             <select id="sortFilter" class="category-select sort-select" aria-label="Ordenar productos">
               <option value="featured">Orden alfabético A–Z</option>
               <option value="price-asc">Precio: menor a mayor</option>
@@ -169,7 +168,8 @@
   <script src="js/config.js"></script>
   <script src="js/supabase-client.js"></script>
   <script src="js/branding.js"></script>
-  <script src="js/seasonal-theme.js?v=20261207-byte-refine-v8"></script>
-  <script src="js/store.js?v=20261207-byte-refine-v8"></script>
+  <script src="js/seasonal-theme.js?v=20261207-byte-responsive-v10"></script>
+  <script src="js/category-navigation.js?v=20261211-clean-nav-v16"></script>
+  <script src="js/store.js?v=20261211-clean-nav-v16"></script>
 </body>
 </html>

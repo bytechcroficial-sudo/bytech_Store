@@ -1,6 +1,6 @@
-BYTECH — ACTUALIZACIÓN DE EXPERIENCIA Y EDITOR DE PORTADA
+BYTECH — ACTUALIZACIÓN DE EXPERIENCIA, BANNERS Y VISTAS RESPONSIVE
 
-CONTENIDO PRINCIPAL
+CAMBIOS PRINCIPALES
 - Editor de portada con bloques plegables: banners, colecciones de productos y bloques informativos.
 - Selector de productos con miniaturas, buscador y límite de productos por colección.
 - Sección inferior de contacto editable y opcional.
@@ -9,23 +9,33 @@ CONTENIDO PRINCIPAL
 - Paginación del catálogo para mostrar 12 productos por tanda.
 - Barra de búsqueda persistente en la página de producto.
 - Productos relacionados al final de la ficha.
-- Enlaces de navegación que se ocultan cuando se desactiva la sección Nosotros.
 - Pie de página sin un listado largo de categorías.
 - Imágenes del catálogo, galerías y tarjetas con ajuste proporcional (contain).
 
-INSTALACIÓN
-1. Descargá y extraé el ZIP.
-2. Subí el contenido completo de esta carpeta directamente a la raíz del repositorio de GitHub Pages, donde debe quedar index.html.
-3. Reemplazá los archivos de la versión anterior. Conservá la configuración de js/config.js si contiene las credenciales públicas de tu proyecto Supabase.
-4. No requiere una nueva migración SQL: la configuración de portada se guarda en store_settings, clave homepage_layout, que ya utiliza el proyecto.
-5. Esperá el despliegue y recargá con Ctrl + F5.
+MEJORAS DE ESTA ENTREGA
+- El panel de banner tiene controles y vista previa claramente separados; los modos ya no se desbordan ni se enciman.
+- Vista previa independiente para escritorio y celular.
+- El área de carga permite seleccionar el archivo o arrastrarlo y soltarlo.
+- Se puede subir una imagen principal y otra imagen vertical opcional para celulares.
+- El modo Solo imagen conserva la proporción original; Cover llena el espacio y puede recortar.
+- Las fotos de productos mantienen marcos cuadrados, centrado y proporción sin estirarse en tarjetas, categorías, resultados, relacionados y ficha individual.
+- Ajustes responsive para anchos comunes de teléfono (320–430 px), tabletas y escritorio; miniaturas de la ficha se desplazan horizontalmente en móviles.
+- Se agregó viewport-fit=cover para respetar las áreas seguras de iPhone.
 
-NOTAS
-- Las imágenes de banner cargadas desde el editor se guardan en Supabase Storage, bucket bytech-assets. El bucket debe permitir obtener URL pública, igual que las imágenes de productos.
-- Los productos del catálogo se muestran en tandas de 12; el botón Mostrar más carga las siguientes tandas.
-- Los bloques de colección permiten elegir hasta 8 productos. La portada admite hasta 10 bloques personalizados.
-- La barra de búsqueda en la ficha de producto utiliza navegación GET a search.html y funciona con Enter o con el botón de lupa.
-- Los productos relacionados se seleccionan automáticamente por subcategoría, marca y categoría principal. Si no hay suficientes coincidencias, se completa con otros productos publicados.
-- No se modificó el esquema ni se ejecutó una migración de Supabase.
-- El editor también permite modificar u ocultar el bloque principal (texto y dos botones) y la franja de beneficios.
-- La sección inferior de contacto se puede editar u ocultar desde el mismo editor.
+INSTALACIÓN
+1. Extraé el ZIP y subí su contenido directamente a la raíz del repositorio de GitHub Pages, donde debe quedar index.html.
+2. Reemplazá los archivos de la versión anterior.
+3. Conservá js/config.js con las credenciales públicas actuales de Supabase y la configuración de WhatsApp.
+4. No requiere una nueva migración SQL: la configuración de portada continúa guardándose en store_settings, clave homepage_layout.
+5. Esperá el despliegue y recargá la tienda con Ctrl + F5.
+
+RECOMENDACIONES PARA LAS IMÁGENES
+- Banner de escritorio: panorámico, recomendado 1920 × 600 px.
+- Banner alternativo para celular: recomendado 1080 × 1350 px (4:5), especialmente si el diseño contiene texto o elementos importantes.
+- Para evitar cortes, elegí "Mostrar imagen completa". "Llenar el espacio" puede recortar los bordes.
+- Para fotografías de productos, usá una imagen fuente centrada y con poco margen vacío alrededor. La tienda conserva la proporción y no estira el producto; si el archivo original tiene mucho espacio blanco, ese margen también se mantendrá.
+
+NOTAS TÉCNICAS
+- La carga de banners usa el bucket existente bytech-assets de Supabase Storage y requiere que se puedan obtener URLs públicas.
+- La imagen móvil se almacena como una propiedad adicional dentro del JSON homepage_layout; no hace falta SQL.
+- Se realizaron pruebas de vista responsive en Chromium a 320, 360, 375, 390, 414, 430, 768 y 1365 px. No se detectó desbordamiento horizontal y las imágenes conservaron su relación de aspecto. Estas pruebas son simulaciones de tamaños de pantalla, no pruebas físicas en dispositivos Android o iPhone.

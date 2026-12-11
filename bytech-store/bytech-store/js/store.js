@@ -550,13 +550,29 @@
         section.className = `home-banner-block section-shell ${mode === "image" ? "home-banner--image" : "home-banner--overlay"}`;
         const visual = document.createElement("div");
         visual.className = "home-banner-visual";
+        visual.dataset.fit = block.image_fit === "cover" ? "cover" : "contain";
+        const clampBannerPosition = value => {
+          const number = Number(value);
+          return Number.isFinite(number) ? Math.max(0, Math.min(100, number)) : 50;
+        };
+        visual.style.setProperty("--banner-position-desktop", `${clampBannerPosition(block.image_position_x)}% ${clampBannerPosition(block.image_position_y)}%`);
+        visual.style.setProperty("--banner-position-mobile", `${clampBannerPosition(block.mobile_image_position_x)}% ${clampBannerPosition(block.mobile_image_position_y)}%`);
+        const picture = document.createElement("picture");
+        picture.className = "home-banner-picture";
+        if (block.mobile_image_url && /^https?:\/\//i.test(String(block.mobile_image_url))) {
+          const mobileSource = document.createElement("source");
+          mobileSource.media = "(max-width: 700px)";
+          mobileSource.srcset = String(block.mobile_image_url);
+          picture.appendChild(mobileSource);
+        }
         const image = document.createElement("img");
         image.src = String(block.image_url);
         image.alt = String(block.alt_text || title || "Banner de Bytech");
         image.loading = "lazy";
         image.decoding = "async";
         image.onerror = () => section.remove();
-        visual.appendChild(image);
+        picture.appendChild(image);
+        visual.appendChild(picture);
 
         if (mode === "image") {
           if (linkUrl && isSafeStoreLink(linkUrl)) {

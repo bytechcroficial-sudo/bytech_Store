@@ -2,7 +2,7 @@
 <html lang="es">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#08111f">
   <meta name="description" content="Detalle de producto de Bytech Costa Rica.">
   <link rel="icon" data-brand-favicon href="assets/favicon.svg">
@@ -10,11 +10,11 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="css/styles.css?v=20261207-byte-refine-v8">
+  <link rel="stylesheet" href="css/styles.css?v=20261211-header-search-v16">
 </head>
 <body class="detail-body">
   <div class="announcement">BYTECH COSTA RICA <span>·</span> Tecnología para tu día a día</div>
-  <header class="site-header detail-site-header">
+  <header class="site-header detail-site-header shared-site-header">
     <a class="brand" href="index.html" aria-label="Bytech, inicio">
       <img class="brand-logo hidden" data-brand-logo alt="Bytech Costa Rica">
       <span class="brand-copy"><span class="brand-mark">B</span><span class="brand-name">BYTECH<small>COSTA RICA</small></span></span>
@@ -22,9 +22,18 @@
     <nav class="main-nav" aria-label="Navegación principal">
       <a href="index.html#inicio">Inicio</a>
       <a class="active" href="index.html#catalogo">Tienda</a>
+      <div class="nav-dropdown" id="categoryNavDropdown">
+        <button class="nav-dropdown-toggle" id="categoryMenuToggle" type="button" aria-expanded="false" aria-controls="categoryMenuPanel">
+          Categorías <span class="nav-chevron" aria-hidden="true">⌄</span>
+        </button>
+        <div class="category-menu-panel" id="categoryMenuPanel" role="menu" hidden>
+          <span class="category-menu-heading">EXPLORÁ POR CATEGORÍA</span>
+          <span class="category-menu-empty">Cargando categorías…</span>
+        </div>
+      </div>
       <a href="index.html#nosotros" id="detailAboutNavLink">Nosotros</a>
     </nav>
-    <form class="search-box detail-search-form" id="detailSearchForm" action="search.html" method="get" role="search" autocomplete="off">
+    <form class="search-box detail-search-form shared-search-form" id="detailSearchForm" action="search.html" method="get" role="search" autocomplete="off">
       <input id="detailSearchInput" name="q" type="search" placeholder="Buscar productos, marcas o categorías…" aria-label="Buscar productos, marcas o categorías">
       <button class="search-submit-button" type="submit" aria-label="Buscar" title="Buscar"><span aria-hidden="true">⌕</span></button>
     </form>
@@ -37,16 +46,31 @@
   </header>
 
   <main class="product-detail-shell">
-    <a class="detail-breadcrumb" href="index.html#catalogo">← Volver al catálogo</a>
+    <div class="detail-page-toolbar">
+      <a class="detail-breadcrumb" href="index.html#catalogo"><span aria-hidden="true">←</span> Volver al catálogo</a>
+      <span class="detail-page-context">DETALLE DEL PRODUCTO</span>
+    </div>
+
     <div id="detailLoading" class="detail-state"><span class="loader"></span><p>Cargando información del producto...</p></div>
     <div id="detailError" class="detail-state hidden" role="alert"></div>
+
     <article id="productDetail" class="product-detail hidden">
       <section class="detail-gallery" aria-label="Imágenes del producto">
         <div class="detail-gallery-card">
-          <div class="detail-main-image-wrap"><img id="detailMainImage" class="detail-main-image" alt=""></div>
+          <div class="detail-gallery-topline">
+            <span>VISTA DEL PRODUCTO</span>
+            <span class="detail-gallery-mark" aria-hidden="true">B.</span>
+          </div>
+          <div class="detail-main-image-wrap">
+            <img id="detailMainImage" class="detail-main-image" alt="" decoding="async" fetchpriority="high">
+          </div>
+          <div class="detail-gallery-caption">
+            <span>Galería de imágenes</span>
+            <span>Seleccioná una imagen para ampliar</span>
+          </div>
         </div>
-        <div id="detailThumbnails" class="detail-thumbnails"></div>
-        <div class="detail-assurance-row">
+        <div id="detailThumbnails" class="detail-thumbnails" aria-label="Seleccionar imagen del producto"></div>
+        <div class="detail-assurance-row" aria-label="Beneficios de compra">
           <div><span class="detail-assurance-icon" aria-hidden="true">✓</span><span><strong>Atención personalizada</strong><small>Te ayudamos a elegir</small></span></div>
           <div><span class="detail-assurance-icon" aria-hidden="true">↗</span><span><strong>Envíos nacionales</strong><small>A todo Costa Rica</small></span></div>
         </div>
@@ -57,7 +81,7 @@
           <div class="detail-meta-row">
             <p id="detailBrand" class="product-brand"></p>
             <span class="detail-meta-separator" aria-hidden="true">·</span>
-            <p id="detailCategory" class="detail-category"></p>
+            <a id="detailCategory" class="detail-category" href="category.html?category=General">Categoría</a>
             <span id="detailBadge" class="product-badge hidden"></span>
           </div>
           <h1 id="detailTitle" class="detail-title"></h1>
@@ -65,34 +89,47 @@
         </div>
 
         <div class="detail-buy-card">
-          <div class="detail-buy-card-heading"><span>Precio y disponibilidad</span><span class="detail-buy-card-live" id="detailCatalogStatus"><i></i> DISPONIBILIDAD</span></div>
+          <div class="detail-buy-card-heading">
+            <span class="detail-price-label">Precio</span>
+            <span class="detail-buy-card-live" id="detailCatalogStatus"><i></i> DISPONIBILIDAD</span>
+          </div>
           <div id="detailPrice" class="detail-price-block"></div>
-          <div class="detail-stock-row"><span class="detail-stock-icon" aria-hidden="true">✓</span><p id="detailStock" class="detail-stock"></p></div>
+          <div class="detail-stock-row">
+            <span class="detail-stock-icon" aria-hidden="true">✓</span>
+            <p id="detailStock" class="detail-stock"></p>
+          </div>
           <div class="detail-purchase-actions">
             <button id="detailAddToCart" class="button button-primary detail-add-cart" type="button" disabled><span aria-hidden="true">＋</span> Agregar al carrito</button>
             <button class="button button-outline detail-view-cart" id="detailViewCart" data-detail-cart-trigger type="button">Ver carrito <span id="detailCartCountText">(0)</span></button>
           </div>
           <p id="detailCartFeedback" class="detail-cart-feedback" role="status" aria-live="polite"></p>
-          <a id="detailWhatsapp" class="button button-whatsapp detail-whatsapp" href="#" target="_blank" rel="noopener noreferrer">Consultar por WhatsApp ↗</a>
+          <a id="detailWhatsapp" class="button button-whatsapp detail-whatsapp" href="#" target="_blank" rel="noopener noreferrer"><span aria-hidden="true">◉</span> Consultar por WhatsApp</a>
           <p class="detail-payment-note">Confirmamos disponibilidad, entrega y forma de pago personalmente.</p>
         </div>
       </section>
 
       <section class="detail-extra-grid" aria-label="Información del producto">
         <section class="detail-description-card" aria-labelledby="detailDescriptionHeading">
-          <div class="detail-content-heading"><h2 id="detailDescriptionHeading">Descripción</h2></div>
+          <div class="detail-content-heading">
+            <span class="detail-content-kicker">INFORMACIÓN</span>
+            <h2 id="detailDescriptionHeading">Sobre este producto</h2>
+          </div>
           <p id="detailDescription" class="detail-description"></p>
         </section>
         <section id="detailFeaturesSection" class="detail-features-section hidden" aria-labelledby="detailFeaturesHeading">
-          <div class="detail-content-heading"><h2 id="detailFeaturesHeading">Características</h2></div>
+          <div class="detail-content-heading">
+            <span class="detail-content-kicker">DETALLES TÉCNICOS</span>
+            <h2 id="detailFeaturesHeading">Características</h2>
+          </div>
           <ul id="detailFeatures" class="detail-features"></ul>
         </section>
         <p id="detailIdentifier" class="detail-identifier"></p>
       </section>
     </article>
+
     <section class="related-products-section" id="relatedProductsSection" hidden aria-labelledby="relatedProductsTitle">
       <div class="related-products-heading">
-        <div><p class="eyebrow">TAMBIÉN TE PUEDE INTERESAR</p><h2 id="relatedProductsTitle">Productos <span>relacionados.</span></h2><p class="section-subtitle">Otras opciones que podrían gustarte.</p></div>
+        <div><p class="eyebrow">SELECCIÓN BYTECH</p><h2 id="relatedProductsTitle">También podría <span>interesarte.</span></h2><p class="section-subtitle">Más opciones de nuestro catálogo.</p></div>
         <a class="home-section-link" href="index.html#catalogo">Ver catálogo ↗</a>
       </div>
       <div class="related-products-grid" id="relatedProductsGrid"></div>
@@ -142,7 +179,8 @@
   <script src="js/config.js"></script>
   <script src="js/supabase-client.js"></script>
   <script src="js/branding.js"></script>
-  <script src="js/seasonal-theme.js?v=20261207-byte-refine-v8"></script>
-  <script src="js/product-detail.js?v=20261207-byte-refine-v8"></script>
+  <script src="js/seasonal-theme.js?v=20261207-byte-responsive-v10"></script>
+  <script src="js/category-navigation.js?v=20261211-clean-nav-v16"></script>
+  <script src="js/product-detail.js?v=20261211-clean-nav-v16"></script>
 </body>
 </html>

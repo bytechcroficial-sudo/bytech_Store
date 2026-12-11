@@ -1,0 +1,12 @@
+BYTECH — BUSCADOR SUPERIOR UNIFICADO v15
+
+CAMBIOS
+- La página category.html ahora incluye el buscador global en la cabecera, junto al logo, navegación y carrito.
+- La ficha producto.html conserva su buscador y adopta la misma distribución y dimensiones visuales que Inicio.
+- En celular, la cabecera mantiene logo y carrito en la primera fila y el buscador a todo lo ancho debajo.
+- El menú y la franja de accesos rápidos a categorías permanecen debajo de la cabecera.
+- Se conserva el buscador interno de la página de categoría para filtrar dentro del catálogo actual; el buscador superior dirige a search.html para buscar en toda la tienda.
+
+INSTALACIÓN
+Reemplazar los archivos del proyecto por los incluidos en este ZIP, manteniendo js/config.js con la configuración de Supabase actual.
+No requiere cambios SQL.

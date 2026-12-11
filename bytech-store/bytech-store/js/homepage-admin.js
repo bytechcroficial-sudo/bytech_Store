@@ -104,6 +104,12 @@
           subtitle: String(block.subtitle || ""),
           body: String(block.body || ""),
           image_url: String(block.image_url || ""),
+          mobile_image_url: String(block.mobile_image_url || ""),
+          image_fit: block.image_fit === "cover" ? "cover" : "contain",
+          image_position_x: clampPercent(block.image_position_x, 50),
+          image_position_y: clampPercent(block.image_position_y, 50),
+          mobile_image_position_x: clampPercent(block.mobile_image_position_x, 50),
+          mobile_image_position_y: clampPercent(block.mobile_image_position_y, 50),
           banner_mode: block.banner_mode === "image" ? "image" : (String(block.title || block.subtitle || "").trim() ? "overlay" : "image"),
           alt_text: String(block.alt_text || block.title || "Banner de Bytech"),
           link_text: String(block.link_text || ""),
@@ -128,6 +134,11 @@
       }];
     }
     return layout;
+  }
+
+  function clampPercent(value, fallback = 50) {
+    const number = Number(value);
+    return Number.isFinite(number) ? Math.max(0, Math.min(100, number)) : fallback;
   }
 
   function productIsDiscounted(product) {
@@ -280,9 +291,11 @@
   function makeField(labelText, control, className = "") {
     const wrapper = document.createElement("div");
     wrapper.className = `homepage-editor-field${className ? ` ${className}` : ""}`;
-    const label = document.createElement("label");
+    const isLabelable = control instanceof HTMLInputElement || control instanceof HTMLSelectElement || control instanceof HTMLTextAreaElement;
+    const label = document.createElement(isLabelable ? "label" : "div");
+    if (!isLabelable) label.className = "homepage-editor-field-label";
     label.textContent = labelText;
-    if (control.id) label.htmlFor = control.id;
+    if (isLabelable && control.id) label.htmlFor = control.id;
     wrapper.append(label, control);
     return wrapper;
   }
@@ -403,11 +416,19 @@
       fields.className = "homepage-editor-fields homepage-block-fields";
 
       if (block.type === "banner") {
+        let activePreviewViewport = block._previewViewport === "mobile" ? "mobile" : "desktop";
+        const bannerEditor = document.createElement("div");
+        bannerEditor.className = "homepage-banner-editor-layout full";
+        const controls = document.createElement("div");
+        controls.className = "homepage-banner-controls";
+        const previewColumn = document.createElement("aside");
+        previewColumn.className = "homepage-banner-preview-column";
+
         const modeOptions = document.createElement("div");
         modeOptions.className = "homepage-banner-mode-options";
         [
-          { value: "image", title: "Solo imagen", detail: "Banner panorámico de lado a lado, sin texto encima." },
-          { value: "overlay", title: "Imagen + texto", detail: "Texto y botón integrados sobre la imagen." }
+          { value: "image", title: "Solo imagen", detail: "Banner limpio" },
+          { value: "overlay", title: "Imagen + texto", detail: "Texto integrado" }
         ].forEach(option => {
           const label = document.createElement("label");
           label.className = "homepage-banner-mode-option";
@@ -429,65 +450,262 @@
           label.append(radio, copy);
           modeOptions.appendChild(label);
         });
-        fields.appendChild(makeField("Elegí cómo querés mostrar el banner", modeOptions, "full"));
+        controls.appendChild(makeField("Presentación del banner", modeOptions, "full"));
 
-        if (block.banner_mode === "overlay") {
-          fields.appendChild(makeField("Texto superior (opcional)", makeTextInput(block.eyebrow, "BYTECH", value => { block.eyebrow = value; updateBannerPreview(preview, block); })));
-          fields.appendChild(makeField("Título", makeTextInput(block.title, "Título del banner", value => { block.title = value; hint.textContent = value || "Imagen con texto integrado"; updateBannerPreview(preview, block); })));
-          fields.appendChild(makeField("Texto resaltado (opcional)", makeTextInput(block.accent, "Opcional", value => { block.accent = value; updateBannerPreview(preview, block); })));
-          fields.appendChild(makeField("Descripción corta (opcional)", makeTextInput(block.subtitle, "Una frase breve", value => { block.subtitle = value; updateBannerPreview(preview, block); }), "full"));
-        } else {
-          fields.appendChild(makeField("Texto alternativo de la imagen", makeTextInput(block.alt_text, "Descripción breve de la imagen", value => { block.alt_text = value; updateBannerPreview(preview, block); }), "full"));
-        }
-
-        const imageInput = makeTextInput(block.image_url, "https://... URL pública de la imagen", value => {
-          block.image_url = value;
-          updateBannerPreview(preview, { ...block, image_url: value });
-        }, "url");
-        fields.appendChild(makeField("URL de la imagen", imageInput, "full"));
-
-        const upload = document.createElement("input");
-        upload.type = "file"; upload.accept = "image/png,image/jpeg,image/webp";
-        upload.addEventListener("change", async () => {
-          const file = upload.files?.[0];
-          if (!file) return;
-          if (!/^image\/(png|jpeg|webp)$/.test(file.type)) { setStatus("El banner debe ser PNG, JPG o WebP.", "error"); upload.value = ""; return; }
-          if (file.size > 8 * 1024 * 1024) { setStatus("El banner no puede superar 8 MB.", "error"); upload.value = ""; return; }
-          try {
-            setStatus("Subiendo imagen del banner a Supabase Storage…");
-            const safeName = String(file.name || "banner").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-zA-Z0-9._-]+/g, "-").toLowerCase();
-            const path = `homepage/banners/${Date.now()}-${safeName || "banner.webp"}`;
-            const { error } = await db.storage.from(STORAGE_BUCKET).upload(path, file, { cacheControl: "3600", upsert: false, contentType: file.type });
-            if (error) throw error;
-            const { data } = db.storage.from(STORAGE_BUCKET).getPublicUrl(path);
-            if (!data?.publicUrl) throw new Error("No se pudo obtener la URL pública del banner.");
-            block.image_url = data.publicUrl;
-            imageInput.value = block.image_url;
-            updateBannerPreview(preview, block);
-            disclosureHint.textContent = "Imagen cargada";
-            setStatus("Banner cargado. Guardá los cambios de portada para publicarlo.", "success");
-          } catch (error) {
-            console.error(error);
-            setStatus(error.message || "No se pudo subir el banner. También podés pegar una URL pública.", "error");
-          } finally { upload.value = ""; }
-        });
-        fields.appendChild(makeField("O subir imagen desde tu equipo", upload, "full"));
-        const sizeNote = document.createElement("p");
-        sizeNote.className = "homepage-banner-size-note";
-        sizeNote.textContent = "Para un resultado panorámico, usá una imagen horizontal (recomendado: 1920 × 600 px). En modo Solo imagen se muestra sin textos ni tarjetas adicionales.";
-        fields.appendChild(sizeNote);
-
+        const previewHeading = document.createElement("div");
+        previewHeading.className = "homepage-banner-preview-heading";
+        const previewTitle = document.createElement("strong"); previewTitle.textContent = "Vista previa";
+        const previewDescription = document.createElement("small"); previewDescription.textContent = "Vista igual a la portada. Arrastrá para ajustar el encuadre.";
+        previewHeading.append(previewTitle, previewDescription);
+        const previewButtons = document.createElement("div");
+        previewButtons.className = "homepage-banner-preview-switch";
         const preview = document.createElement("div");
         preview.className = "homepage-banner-preview";
-        preview.dataset.mode = block.banner_mode === "overlay" ? "overlay" : "image";
-        updateBannerPreview(preview, block);
-        fields.appendChild(preview);
+        const updatePreviewButtons = () => {
+          preview.dataset.viewport = activePreviewViewport;
+          previewButtons.querySelectorAll("button").forEach(button => {
+            const selected = button.dataset.viewport === activePreviewViewport;
+            button.classList.toggle("is-active", selected);
+            button.setAttribute("aria-pressed", String(selected));
+          });
+        };
+        [
+          { value: "desktop", label: "Escritorio" },
+          { value: "mobile", label: "Celular" }
+        ].forEach(item => {
+          const button = document.createElement("button");
+          button.type = "button";
+          button.className = "admin-button homepage-preview-device";
+          button.dataset.viewport = item.value;
+          button.textContent = item.label;
+          button.addEventListener("click", () => {
+            activePreviewViewport = item.value;
+            block._previewViewport = item.value;
+            updatePreviewButtons();
+            updateBannerPreview(preview, block, activePreviewViewport);
+            updateCropControls();
+          });
+          previewButtons.appendChild(button);
+        });
+        const updatePreview = () => {
+          updateBannerPreview(preview, block, activePreviewViewport);
+          updatePreviewButtons();
+          if (typeof updateCropControls === "function") updateCropControls();
+        };
+        previewHeading.appendChild(previewButtons);
+        previewColumn.append(previewHeading, preview);
 
-        const linkUrl = makeTextInput(block.link_url, "#catalogo, search.html?promo=1 o https://...", value => block.link_url = value, "url");
-        fields.appendChild(makeField(block.banner_mode === "image" ? "Enlace al hacer clic en la imagen (opcional)" : "Enlace del botón (opcional)", linkUrl, "full"));
         if (block.banner_mode === "overlay") {
-          fields.appendChild(makeField("Texto del botón (opcional)", makeTextInput(block.link_text, "Ver más", value => { block.link_text = value; updateBannerPreview(preview, block); })));
+          controls.appendChild(makeField("Texto superior (opcional)", makeTextInput(block.eyebrow, "BYTECH", value => { block.eyebrow = value; updatePreview(); })));
+          controls.appendChild(makeField("Título", makeTextInput(block.title, "Título del banner", value => { block.title = value; hint.textContent = value || "Imagen con texto integrado"; updatePreview(); })));
+          controls.appendChild(makeField("Texto resaltado (opcional)", makeTextInput(block.accent, "Opcional", value => { block.accent = value; updatePreview(); })));
+          controls.appendChild(makeField("Descripción corta (opcional)", makeTextInput(block.subtitle, "Una frase breve", value => { block.subtitle = value; updatePreview(); }), "full"));
         }
+
+        const desktopUrl = makeTextInput(block.image_url, "https://... URL pública de la imagen", value => {
+          block.image_url = value.trim();
+          updatePreview();
+          disclosureHint.textContent = block.image_url ? "Imagen de escritorio configurada" : "Agregar imagen";
+        }, "url");
+        const mobileUrl = makeTextInput(block.mobile_image_url, "URL pública de una imagen adaptada a celular", value => {
+          block.mobile_image_url = value.trim();
+          updatePreview();
+        }, "url");
+
+        const createUploadControl = (property, labelText, targetInput) => {
+          const uploadWrap = document.createElement("div");
+          uploadWrap.className = "homepage-banner-upload-control";
+          const upload = document.createElement("input");
+          upload.type = "file";
+          upload.accept = "image/png,image/jpeg,image/webp";
+          upload.className = "homepage-banner-file-input";
+          upload.setAttribute("aria-label", labelText);
+          const button = document.createElement("button");
+          button.type = "button";
+          button.className = "admin-button homepage-upload-button";
+          button.textContent = "↑ Elegir imagen";
+          button.addEventListener("click", () => upload.click());
+          const fileName = document.createElement("span");
+          fileName.className = "homepage-banner-file-name";
+          fileName.textContent = block[property] ? "Imagen configurada" : "Ningún archivo seleccionado";
+          const fileNote = document.createElement("small");
+          fileNote.className = "homepage-banner-file-note";
+          fileNote.textContent = `${labelText} · también podés arrastrar el archivo aquí`;
+          const uploadFile = async file => {
+            if (!file) return;
+            if (!/^image\/(png|jpeg|webp)$/.test(file.type)) {
+              setStatus("La imagen debe ser PNG, JPG o WebP.", "error");
+              return;
+            }
+            if (file.size > 8 * 1024 * 1024) {
+              setStatus("La imagen no puede superar 8 MB.", "error");
+              return;
+            }
+            try {
+              button.disabled = true;
+              uploadWrap.classList.add("is-uploading");
+              button.textContent = "Subiendo…";
+              fileName.textContent = file.name || "Subiendo imagen…";
+              setStatus("Subiendo imagen a Supabase Storage…");
+              const safeName = String(file.name || "banner").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-zA-Z0-9._-]+/g, "-").toLowerCase();
+              const prefix = property === "mobile_image_url" ? "mobile-" : "desktop-";
+              const path = `homepage/banners/${prefix}${Date.now()}-${safeName || "banner.webp"}`;
+              const { error } = await db.storage.from(STORAGE_BUCKET).upload(path, file, {
+                cacheControl: "3600", upsert: false, contentType: file.type
+              });
+              if (error) throw error;
+              const { data } = db.storage.from(STORAGE_BUCKET).getPublicUrl(path);
+              if (!data?.publicUrl) throw new Error("No se pudo obtener la URL pública de la imagen.");
+              block[property] = data.publicUrl;
+              targetInput.value = data.publicUrl;
+              fileName.textContent = file.name || "Imagen cargada";
+              disclosureHint.textContent = property === "image_url" ? "Imagen de escritorio configurada" : "Imagen de escritorio y celular configuradas";
+              updatePreview();
+              setStatus("Imagen cargada. Guardá los cambios de portada para publicarla.", "success");
+            } catch (error) {
+              console.error(error);
+              setStatus(error.message || "No se pudo subir la imagen. También podés pegar una URL pública.", "error");
+              fileName.textContent = "No se pudo cargar · intentá otra vez";
+            } finally {
+              button.disabled = false;
+              uploadWrap.classList.remove("is-uploading", "is-dragover");
+              button.textContent = "↑ Elegir imagen";
+              upload.value = "";
+            }
+          };
+          upload.addEventListener("change", () => uploadFile(upload.files?.[0]));
+          uploadWrap.addEventListener("dragover", event => {
+            event.preventDefault();
+            if (!button.disabled) uploadWrap.classList.add("is-dragover");
+          });
+          uploadWrap.addEventListener("dragleave", event => {
+            if (!uploadWrap.contains(event.relatedTarget)) uploadWrap.classList.remove("is-dragover");
+          });
+          uploadWrap.addEventListener("drop", event => {
+            event.preventDefault();
+            uploadWrap.classList.remove("is-dragover");
+            if (!button.disabled) uploadFile(event.dataTransfer?.files?.[0]);
+          });
+          uploadWrap.append(button, fileName, fileNote, upload);
+          return uploadWrap;
+        };
+        controls.appendChild(makeField("Imagen principal", createUploadControl("image_url", "PNG, JPG o WebP · máximo 8 MB", desktopUrl), "full"));
+
+        const fitSelect = document.createElement("select");
+        fitSelect.innerHTML = '<option value="contain">Mostrar imagen completa · sin recortar</option><option value="cover">Llenar el espacio · puede recortar</option>';
+        fitSelect.value = block.image_fit === "cover" ? "cover" : "contain";
+        fitSelect.addEventListener("change", () => {
+          block.image_fit = fitSelect.value;
+          updatePreview();
+          updateCropControls();
+        });
+        if (block.banner_mode === "image") {
+          controls.appendChild(makeField("Ajuste de imagen", fitSelect, "full"));
+        }
+
+        const cropControls = document.createElement("div");
+        cropControls.className = "homepage-banner-crop-controls full";
+        const cropHeader = document.createElement("div");
+        cropHeader.className = "homepage-banner-crop-header";
+        const cropTitle = document.createElement("strong");
+        cropTitle.textContent = "Encuadre de la imagen";
+        const centerButton = document.createElement("button");
+        centerButton.type = "button";
+        centerButton.className = "admin-button homepage-banner-center-button";
+        centerButton.textContent = "Centrar";
+        centerButton.addEventListener("click", () => {
+          const mobile = activePreviewViewport === "mobile";
+          if (mobile) {
+            block.mobile_image_position_x = 50;
+            block.mobile_image_position_y = 50;
+          } else {
+            block.image_position_x = 50;
+            block.image_position_y = 50;
+          }
+          updatePreview();
+        });
+        cropHeader.append(cropTitle, centerButton);
+        const cropHint = document.createElement("small");
+        cropHint.className = "homepage-banner-crop-hint";
+        cropHint.textContent = "Arrastrá la imagen en la vista previa o ajustá su posición.";
+        const cropSliders = document.createElement("div");
+        cropSliders.className = "homepage-banner-crop-sliders";
+        const createPositionSlider = (axis, labelText) => {
+          const wrapper = document.createElement("label");
+          wrapper.className = "homepage-banner-position-control";
+          const label = document.createElement("span");
+          const value = document.createElement("output");
+          const input = document.createElement("input");
+          input.type = "range";
+          input.min = "0";
+          input.max = "100";
+          input.step = "1";
+          input.setAttribute("aria-label", `${labelText} de la imagen`);
+          label.textContent = labelText;
+          wrapper.append(label, value, input);
+          input.addEventListener("input", () => {
+            const mobile = activePreviewViewport === "mobile";
+            const key = `${mobile ? "mobile_image_position" : "image_position"}_${axis}`;
+            block[key] = clampPercent(input.value);
+            value.textContent = `${block[key]}%`;
+            preview._applyBannerPosition?.(block, activePreviewViewport);
+          });
+          wrapper._input = input;
+          wrapper._value = value;
+          return wrapper;
+        };
+        const positionXControl = createPositionSlider("x", "Horizontal");
+        const positionYControl = createPositionSlider("y", "Vertical");
+        cropSliders.append(positionXControl, positionYControl);
+        cropControls.append(cropHeader, cropHint, cropSliders);
+        controls.appendChild(cropControls);
+        const updateCropControls = () => {
+          const canCrop = block.banner_mode === "overlay" || block.image_fit === "cover";
+          cropControls.hidden = !canCrop;
+          const mobile = activePreviewViewport === "mobile";
+          const x = clampPercent(mobile ? block.mobile_image_position_x : block.image_position_x);
+          const y = clampPercent(mobile ? block.mobile_image_position_y : block.image_position_y);
+          positionXControl._input.value = String(x);
+          positionXControl._value.textContent = `${x}%`;
+          positionYControl._input.value = String(y);
+          positionYControl._value.textContent = `${y}%`;
+          cropHint.textContent = mobile
+            ? (mobileUrl?.value?.trim() ? "Ajustando el encuadre para la imagen móvil." : "Se usa la imagen principal con un encuadre propio para celular.")
+            : "Arrastrá la imagen en la vista previa o ajustá su posición.";
+        };
+
+        const advanced = document.createElement("details");
+        advanced.className = "homepage-banner-advanced";
+        const advancedSummary = document.createElement("summary");
+        const advancedTitle = document.createElement("strong"); advancedTitle.textContent = "Opciones avanzadas";
+        const advancedHint = document.createElement("small"); advancedHint.textContent = "URL pública, imagen móvil y texto alternativo";
+        advancedSummary.append(advancedTitle, advancedHint);
+        const advancedFields = document.createElement("div");
+        advancedFields.className = "homepage-banner-advanced-fields";
+        advancedFields.appendChild(makeField("URL pública de imagen principal", desktopUrl, "full"));
+        advancedFields.appendChild(makeField("Imagen para celular (opcional)", mobileUrl, "full"));
+        advancedFields.appendChild(makeField("Subir versión móvil (opcional)", createUploadControl("mobile_image_url", "Usala si querés un encuadre especial para celular", mobileUrl), "full"));
+        if (block.banner_mode === "image") {
+          advancedFields.appendChild(makeField("Texto alternativo", makeTextInput(block.alt_text, "Descripción breve de la imagen", value => { block.alt_text = value; }), "full"));
+        }
+        advanced.append(advancedSummary, advancedFields);
+        controls.appendChild(advanced);
+
+        const linkUrl = makeTextInput(block.link_url, "#catalogo, search.html?promo=1 o https://...", value => { block.link_url = value; }, "url");
+        controls.appendChild(makeField(block.banner_mode === "image" ? "Enlace al hacer clic en el banner (opcional)" : "Enlace del botón (opcional)", linkUrl, "full"));
+        if (block.banner_mode === "overlay") {
+          controls.appendChild(makeField("Texto del botón (opcional)", makeTextInput(block.link_text, "Ver más", value => { block.link_text = value; updatePreview(); })));
+        }
+
+        const sizeNote = document.createElement("p");
+        sizeNote.className = "homepage-banner-size-note full";
+        sizeNote.textContent = "La vista previa usa el mismo marco que la portada. En «Llenar el espacio» podés arrastrar la imagen o usar los controles de encuadre. Recomendado: escritorio 1920 × 600 px; celular 1080 × 1350 px.";
+        controls.appendChild(sizeNote);
+
+        bannerEditor.append(controls, previewColumn);
+        fields.appendChild(bannerEditor);
+        updatePreview();
+        updateCropControls();
       }
 
       if (block.type === "products" || block.type === "text") {
@@ -522,7 +740,7 @@
         const body = document.createElement("textarea"); body.maxLength = 1400; body.value = block.body || ""; body.placeholder = "Escribí información, un aviso, políticas o un mensaje para tus clientes…";
         body.addEventListener("input", () => block.body = body.value);
         fields.appendChild(makeField("Contenido", body, "full"));
-        fields.appendChild(makeField("Texto del botón (opcional)", makeTextInput(block.link_text, "Ver más", value => { block.link_text = value; updateBannerPreview(preview, block); })));
+        fields.appendChild(makeField("Texto del botón (opcional)", makeTextInput(block.link_text, "Ver más", value => { block.link_text = value; })));
         fields.appendChild(makeField("Enlace del botón (opcional)", makeTextInput(block.link_url, "search.html?q=... o https://...", value => block.link_url = value, "url")));
       }
 
@@ -533,37 +751,153 @@
     });
   }
 
-  function updateBannerPreview(container, source) {
+  function updateBannerPreview(container, source, viewport = "desktop") {
     const block = source && typeof source === "object" ? source : { image_url: String(source || ""), banner_mode: "image" };
-    const url = String(block.image_url || "").trim();
     const mode = block.banner_mode === "overlay" ? "overlay" : "image";
+    const mobile = viewport === "mobile";
+    const mobileUrl = String(block.mobile_image_url || "").trim();
+    const desktopUrl = String(block.image_url || "").trim();
+    const url = mobile && mobileUrl ? mobileUrl : desktopUrl;
+    const x = clampPercent(mobile ? block.mobile_image_position_x : block.image_position_x, 50);
+    const y = clampPercent(mobile ? block.mobile_image_position_y : block.image_position_y, 50);
+    const canCrop = mode === "overlay" || block.image_fit === "cover";
+
     container.dataset.mode = mode;
+    container.dataset.viewport = mobile ? "mobile" : "desktop";
+    container.dataset.fit = block.image_fit === "cover" ? "cover" : "contain";
     container.replaceChildren();
+    container._applyBannerPosition = (currentBlock, currentViewport) => {
+      const isMobile = currentViewport === "mobile";
+      const posX = clampPercent(isMobile ? currentBlock.mobile_image_position_x : currentBlock.image_position_x, 50);
+      const posY = clampPercent(isMobile ? currentBlock.mobile_image_position_y : currentBlock.image_position_y, 50);
+      const targetImage = container.querySelector(".homepage-banner-preview-image");
+      const targetVisual = container.querySelector(".home-banner-visual");
+      const positionValue = `${posX}% ${posY}%`;
+      if (targetImage) targetImage.style.objectPosition = positionValue;
+      if (targetVisual) targetVisual.style.setProperty(isMobile ? "--banner-position-mobile" : "--banner-position-desktop", positionValue);
+      const cropLabel = container.querySelector(".homepage-banner-preview-position-label");
+      if (cropLabel) cropLabel.textContent = `Encuadre ${posX}% · ${posY}%`;
+    };
+
     if (!url || !/^https?:\/\//i.test(url)) {
-      const empty = document.createElement("span");
-      empty.textContent = "La vista previa panorámica aparecerá cuando agregués una URL pública o cargués una imagen.";
+      const empty = document.createElement("div");
+      empty.className = "homepage-banner-preview-empty";
+      const icon = document.createElement("span"); icon.textContent = "▧";
+      const title = document.createElement("strong"); title.textContent = "Así se verá tu banner";
+      const detail = document.createElement("small");
+      detail.textContent = mobile && !mobileUrl && desktopUrl
+        ? "Se usará la imagen principal en celular."
+        : "Subí una imagen para ver el encuadre real de la portada.";
+      empty.append(icon, title, detail);
       container.appendChild(empty);
       return;
     }
-    const art = document.createElement("div");
-    art.className = "homepage-banner-preview-art";
+
+    // Reuse the same public banner classes so the editor preview follows the storefront styles.
+    const page = document.createElement("div");
+    page.className = "homepage-banner-preview-page";
+    const section = document.createElement("section");
+    section.className = `home-banner-block section-shell homepage-banner-preview-section ${mode === "image" ? "home-banner--image" : "home-banner--overlay"}`;
+    const visual = document.createElement("div");
+    visual.className = "home-banner-visual";
+    visual.dataset.fit = block.image_fit === "cover" ? "cover" : "contain";
+    visual.style.setProperty("--banner-position-desktop", `${clampPercent(block.image_position_x, 50)}% ${clampPercent(block.image_position_y, 50)}%`);
+    visual.style.setProperty("--banner-position-mobile", `${clampPercent(block.mobile_image_position_x, 50)}% ${clampPercent(block.mobile_image_position_y, 50)}%`);
+    const picture = document.createElement("picture");
+    picture.className = "home-banner-picture";
     const image = document.createElement("img");
+    image.className = "homepage-banner-preview-image";
     image.src = url;
     image.alt = String(block.alt_text || block.title || "Vista previa del banner");
-    image.loading = "lazy";
-    image.onerror = () => { container.textContent = "No se pudo cargar la vista previa. Revisá la URL de la imagen."; };
-    art.appendChild(image);
+    image.loading = "eager";
+    image.decoding = "async";
+    image.style.objectPosition = `${x}% ${y}%`;
+    image.draggable = false;
+    image.onerror = () => {
+      container.replaceChildren();
+      const message = document.createElement("div");
+      message.className = "homepage-banner-preview-empty is-error";
+      message.textContent = "No se pudo cargar esta imagen. Revisá la URL o volvé a subir el archivo.";
+      container.appendChild(message);
+    };
+    picture.appendChild(image);
+    visual.appendChild(picture);
+
     if (mode === "overlay") {
       const copy = document.createElement("div");
-      copy.className = "homepage-banner-preview-copy";
-      if (block.eyebrow) { const eyebrow = document.createElement("small"); eyebrow.textContent = block.eyebrow; copy.appendChild(eyebrow); }
-      const title = [String(block.title || "").trim(), String(block.accent || "").trim()].filter(Boolean).join(" ");
-      if (title) { const heading = document.createElement("strong"); heading.textContent = title; copy.appendChild(heading); }
-      if (block.subtitle) { const description = document.createElement("span"); description.textContent = block.subtitle; copy.appendChild(description); }
-      if (block.link_text) { const button = document.createElement("em"); button.textContent = block.link_text; copy.appendChild(button); }
-      art.appendChild(copy);
+      copy.className = "home-banner-copy homepage-banner-preview-copy";
+      const previewText = (tag, className, text) => {
+        const node = document.createElement(tag);
+        if (className) node.className = className;
+        node.textContent = String(text || "");
+        return node;
+      };
+      if (block.eyebrow) copy.appendChild(previewText("p", "eyebrow", block.eyebrow));
+      const titleText = [String(block.title || "").trim(), String(block.accent || "").trim()].filter(Boolean).join(" ");
+      if (titleText) copy.appendChild(previewText("h2", "", titleText));
+      if (block.subtitle) copy.appendChild(previewText("p", "home-banner-description", block.subtitle));
+      if (block.link_text) copy.appendChild(previewText("span", "button button-primary homepage-banner-preview-button", block.link_text));
+      section.append(visual, copy);
+    } else {
+      section.appendChild(visual);
     }
-    container.appendChild(art);
+    page.appendChild(section);
+    container.appendChild(page);
+
+    const positionLabel = document.createElement("small");
+    positionLabel.className = "homepage-banner-preview-position-label";
+    positionLabel.textContent = `Encuadre ${x}% · ${y}%`;
+    container.appendChild(positionLabel);
+
+    if (canCrop) {
+      let drag = null;
+      const getPositionKeys = () => mobile
+        ? ["mobile_image_position_x", "mobile_image_position_y"]
+        : ["image_position_x", "image_position_y"];
+      const dragSurface = section;
+      dragSurface.classList.add("is-draggable-crop");
+      dragSurface.setAttribute("role", "application");
+      dragSurface.setAttribute("aria-label", "Arrastrá para ajustar el encuadre del banner");
+      dragSurface.addEventListener("pointerdown", event => {
+        if (event.button !== 0) return;
+        drag = { x: event.clientX, y: event.clientY, startX: x, startY: y, moved: false };
+        dragSurface.classList.add("is-cropping");
+        dragSurface.setPointerCapture?.(event.pointerId);
+        event.preventDefault();
+      });
+      dragSurface.addEventListener("pointermove", event => {
+        if (!drag) return;
+        const rect = visual.getBoundingClientRect();
+        const dx = event.clientX - drag.x;
+        const dy = event.clientY - drag.y;
+        if (Math.abs(dx) + Math.abs(dy) > 1) drag.moved = true;
+        const [xKey, yKey] = getPositionKeys();
+        // object-position moves the visible crop opposite to the pointer direction.
+        block[xKey] = clampPercent(drag.startX - (dx / Math.max(1, rect.width)) * 100, 50);
+        block[yKey] = clampPercent(drag.startY - (dy / Math.max(1, rect.height)) * 100, 50);
+        const nextX = block[xKey];
+        const nextY = block[yKey];
+        const positionValue = `${nextX}% ${nextY}%`;
+        image.style.objectPosition = positionValue;
+        visual.style.setProperty(mobile ? "--banner-position-mobile" : "--banner-position-desktop", positionValue);
+        positionLabel.textContent = `Encuadre ${nextX}% · ${nextY}%`;
+        const sliders = container.parentElement?.parentElement?.querySelectorAll(".homepage-banner-position-control input");
+        if (sliders?.length === 2) {
+          sliders[0].value = String(nextX);
+          sliders[1].value = String(nextY);
+          sliders[0].parentElement.querySelector("output").textContent = `${nextX}%`;
+          sliders[1].parentElement.querySelector("output").textContent = `${nextY}%`;
+        }
+      });
+      const stopDrag = () => {
+        if (!drag) return;
+        drag = null;
+        dragSurface.classList.remove("is-cropping");
+      };
+      dragSurface.addEventListener("pointerup", stopDrag);
+      dragSurface.addEventListener("pointercancel", stopDrag);
+      dragSurface.addEventListener("lostpointercapture", stopDrag);
+    }
   }
 
   function addBlock(type) {
@@ -572,7 +906,7 @@
       return;
     }
     const templates = {
-      banner: { type: "banner", banner_mode: "image", alt_text: "Banner de Bytech", eyebrow: "BYTECH", title: "", accent: "", subtitle: "", image_url: "", body: "", link_text: "", link_url: "", product_ids: [] },
+      banner: { type: "banner", banner_mode: "image", image_fit: "contain", image_position_x: 50, image_position_y: 50, mobile_image_position_x: 50, mobile_image_position_y: 50, mobile_image_url: "", alt_text: "Banner de Bytech", eyebrow: "BYTECH", title: "", accent: "", subtitle: "", image_url: "", body: "", link_text: "", link_url: "", product_ids: [] },
       products: { type: "products", eyebrow: "BYTECH", title: "Productos seleccionados", accent: "", subtitle: "Una selección para vos.", image_url: "", body: "", link_text: "Ver catálogo", link_url: "#catalogo", product_ids: [] },
       text: { type: "text", eyebrow: "INFORMACIÓN", title: "Información para nuestros clientes", accent: "", subtitle: "", image_url: "", body: "Escribí aquí el mensaje que querés compartir.", link_text: "", link_url: "", product_ids: [] }
     };
@@ -746,6 +1080,12 @@
       subtitle: String(block.subtitle || "").trim(),
       body: String(block.body || "").trim(),
       image_url: String(block.image_url || "").trim(),
+      mobile_image_url: String(block.mobile_image_url || "").trim(),
+      image_fit: block.image_fit === "cover" ? "cover" : "contain",
+      image_position_x: clampPercent(block.image_position_x, 50),
+      image_position_y: clampPercent(block.image_position_y, 50),
+      mobile_image_position_x: clampPercent(block.mobile_image_position_x, 50),
+      mobile_image_position_y: clampPercent(block.mobile_image_position_y, 50),
       banner_mode: block.banner_mode === "image" ? "image" : "overlay",
       alt_text: String(block.alt_text || block.title || "Banner de Bytech").trim(),
       link_text: String(block.link_text || "").trim(),
@@ -756,6 +1096,7 @@
       if (!block.enabled) continue;
       if (block.link_url && !safeLink(block.link_url)) throw new Error(`El enlace del bloque «${block.title || "sin título"}» debe ser HTTPS o una ruta interna de la tienda.`);
       if (block.image_url && !/^https?:\/\//i.test(block.image_url)) throw new Error(`La imagen del banner «${block.title || "sin título"}» debe usar una URL pública HTTP o HTTPS.`);
+      if (block.mobile_image_url && !/^https?:\/\//i.test(block.mobile_image_url)) throw new Error(`La imagen móvil del banner «${block.title || "sin título"}» debe usar una URL pública HTTP o HTTPS.`);
       if (block.type === "banner" && !block.image_url) throw new Error("Agregá una imagen para el banner antes de guardar la portada.");
       if (block.type === "banner" && block.banner_mode === "overlay" && !block.title && !block.subtitle) throw new Error("Agregá un título o una descripción para el banner con texto.");
       if (block.type === "products" && !block.product_ids.length) throw new Error(`Seleccioná al menos un producto para la colección «${block.title || "sin título"}» o quitá ese bloque.`);
