@@ -1,0 +1,27 @@
+BYTECH · ACTUALIZACIÓN DEL EDITOR DE BANNERS · V12
+
+CAMBIOS
+- El editor del banner queda mejor distribuido: modos de presentación más compactos y controles de carga más pequeños.
+- La vista previa utiliza las mismas clases y proporciones visuales que el banner publicado en la portada.
+- Se puede alternar entre vista de escritorio y celular.
+- En modo «Llenar el espacio» o «Imagen + texto», el encuadre se puede ajustar arrastrando la imagen.
+- También hay controles deslizantes horizontal y vertical y un botón «Centrar».
+- El encuadre de escritorio y celular se guarda por separado.
+- Si no se sube una imagen móvil, se usa la imagen principal con el encuadre móvil definido.
+- La portada pública aplica automáticamente el encuadre guardado según el ancho del dispositivo.
+
+INSTALACIÓN
+1. Descargá y extraé el ZIP.
+2. Subí el contenido directamente a la raíz del repositorio GitHub, donde está index.html.
+3. Conservá el archivo js/config.js actual con tu configuración de Supabase.
+4. Reemplazá los demás archivos por los de esta versión.
+5. Publicá los cambios y recargá la tienda con Ctrl + F5.
+
+NO REQUIERE CAMBIOS SQL.
+
+USO DEL ENCUADRE
+- «Mostrar imagen completa» conserva la proporción original y no recorta la imagen. En ese modo no se muestran los controles de encuadre porque no hay recorte que mover.
+- «Llenar el espacio» ocupa el marco del banner y puede recortar los bordes. Ahí podés arrastrar la imagen, usar los controles horizontal/vertical o pulsar «Centrar».
+- Para celular, abrí la vista previa «Celular» y configurá su encuadre por separado. Si usás una imagen móvil alternativa, el encuadre se aplicará a esa imagen.
+
+La vista previa muestra el banner con el mismo marco y tratamiento CSS de la portada. El tamaño físico de la ventana de previsualización es reducido para caber en el editor, pero conserva la proporción del banner publicado.

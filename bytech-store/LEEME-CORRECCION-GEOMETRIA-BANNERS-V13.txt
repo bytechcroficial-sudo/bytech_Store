@@ -1,0 +1,19 @@
+BYTECH · CORRECCIÓN DE GEOMETRÍA DE BANNERS v13
+
+Esta versión iguala el tamaño del banner con texto y del banner solo imagen.
+
+Cambios:
+- Ambos tipos usan el mismo ancho, margen, radio y proporción en escritorio.
+- Ambos tipos usan el mismo ancho, margen, radio y proporción en celular.
+- El banner solo imagen ya no toma la altura natural de la fotografía.
+- La opción Contener muestra la imagen completa dentro del marco fijo.
+- La opción Llenar recorta dentro del mismo marco fijo.
+- La vista previa del editor utiliza las mismas dimensiones que la portada publicada.
+- Se conserva el encuadre configurado para escritorio y celular.
+
+Instalación:
+1. Reemplazar los archivos del proyecto en la raíz del repositorio.
+2. Conservar js/config.js y las credenciales actuales de Supabase.
+3. Publicar GitHub Pages y actualizar el navegador con Ctrl + F5.
+
+No requiere cambios SQL.

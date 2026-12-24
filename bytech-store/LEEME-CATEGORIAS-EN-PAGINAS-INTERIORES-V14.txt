@@ -1,0 +1,22 @@
+BYTECH — CATEGORÍAS VISIBLES EN PÁGINAS INTERIORES (V14)
+
+CAMBIOS
+- Se agregó una franja horizontal de accesos rápidos a categorías en la página de categoría y en la ficha del producto.
+- La franja se alimenta de las categorías y subcategorías de los productos activos en Supabase.
+- La página de producto ahora incluye también el menú desplegable de Categorías en su navegación de escritorio.
+- En móviles, la franja horizontal permanece visible y se puede desplazar lateralmente.
+- El nombre de la categoría en la ficha de producto ahora es un enlace directo a esa categoría/subcategoría.
+- Se resalta la categoría o subcategoría que corresponde a la página actual.
+
+INSTALACIÓN
+1. Extraer el ZIP.
+2. Reemplazar los archivos del repositorio por los incluidos en esta carpeta, manteniendo index.html en la raíz.
+3. Conservar js/config.js con la configuración existente de Supabase.
+4. Verificar que se haya incluido js/category-navigation.js.
+5. Publicar y actualizar el navegador con Ctrl + F5.
+
+BASE DE DATOS
+No requiere cambios SQL. Lee parent_category y category de productos con status = active.
+
+NOTA
+La página de categoría conserva su menú desplegable existente y ahora agrega accesos visibles debajo del encabezado. La ficha de producto incorpora ambos elementos.

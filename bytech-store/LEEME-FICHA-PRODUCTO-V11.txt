@@ -1,0 +1,19 @@
+BYTECH — FICHA DE PRODUCTO V11
+
+Qué cambia
+- Se reorganizó la página de detalle del producto con una galería más clara y equilibrada.
+- La información de marca, categoría, nombre y precio tiene una jerarquía visual más limpia.
+- El módulo de compra separa el precio, inventario, carrito y consulta por WhatsApp.
+- La descripción y las características se muestran en paneles ordenados.
+- Se mantuvo la cabecera con buscador, carrito, redes, temporada, productos relacionados y la integración existente con Supabase.
+- Se añadieron ajustes responsive para teléfonos Android y iPhone, incluidos los thumbnails horizontales y las áreas seguras.
+
+Instalación
+1. Extraer el ZIP.
+2. Copiar su contenido a la raíz del repositorio de GitHub Pages.
+3. Antes de reemplazar, conservar el archivo js/config.js actual si contiene la configuración propia de Supabase y WhatsApp.
+4. No se requiere ejecutar SQL.
+5. Después del despliegue, abrir un producto y actualizar con Ctrl + F5.
+
+Importante
+Esta actualización modifica la presentación de producto.html y los estilos compartidos en css/styles.css. No cambia las consultas, estructura de datos ni operaciones del carrito en Supabase.

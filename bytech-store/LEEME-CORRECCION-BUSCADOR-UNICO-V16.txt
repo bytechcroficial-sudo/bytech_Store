@@ -1,0 +1,19 @@
+BYTECH - CORRECCIÓN DE CABECERA Y BUSCADOR ÚNICO (V16)
+
+CAMBIOS
+- Se eliminó la franja adicional de accesos rápidos de categorías en las páginas de categoría y producto.
+- Se conserva el menú desplegable principal “Categorías” de la navegación superior.
+- En la página de categoría se eliminó el segundo buscador local del catálogo.
+- Se conserva únicamente el buscador principal de la cabecera, que permite buscar en toda la tienda y redirige a search.html.
+- La barra de herramientas del catálogo ahora muestra solo ordenamiento y limpieza de filtros.
+- En la ficha de producto se conserva un único buscador principal en la cabecera.
+- No se modificaron tablas, columnas ni datos de Supabase.
+
+INSTALACIÓN
+1. Extraer el ZIP.
+2. Reemplazar los archivos del repositorio con el contenido del ZIP en la raíz donde está index.html.
+3. Conservar js/config.js con la configuración vigente de Supabase y WhatsApp.
+4. Publicar y recargar con Ctrl+F5.
+
+NOTA
+El acceso a categorías permanece disponible desde el menú desplegable de la barra principal.

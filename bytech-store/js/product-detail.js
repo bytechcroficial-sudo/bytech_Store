@@ -257,7 +257,14 @@
   }
   function renderProduct(product) {
     currentProduct = product;
-    text("detailBrand", product.brand || "BYTECH"); text("detailCategory", String(product.category || "Sin categoría").replaceAll("_", " ").replace(/\b\w/g, char => char.toLocaleUpperCase("es")));
+    text("detailBrand", product.brand || "BYTECH");
+    const categoryLink = $("detailCategory");
+    const categoryName = String(product.category || "Sin categoría").replaceAll("_", " ").replace(/\b\w/g, char => char.toLocaleUpperCase("es"));
+    if (categoryLink) {
+      categoryLink.textContent = categoryName;
+      categoryLink.href = `category.html?category=${encodeURIComponent(product.parent_category || "General")}&subcategory=${encodeURIComponent(product.category || "")}`;
+      categoryLink.setAttribute("aria-label", `Ver productos de la categoría ${categoryName}`);
+    }
     text("detailTitle", product.title || "Producto"); text("detailSubtitle", product.subtitle || "");
     text("detailDescription", product.description || "No hay una descripción adicional para este producto.");
     text("detailIdentifier", `Identificador: ${product.slug}`);
@@ -415,6 +422,15 @@
       if (!data) return setError("No encontramos ese producto. Puede que haya sido retirado o que el enlace ya no esté disponible.");
       currentProduct = data;
       renderProduct(data);
+      try {
+        const { data: categoryRows, error: categoryError } = await db.from("products")
+          .select("parent_category,category").eq("status", "active");
+        if (categoryError) throw categoryError;
+        window.BYTECH_CATEGORY_NAV?.renderMenu(categoryRows || []);
+        window.BYTECH_CATEGORY_NAV?.bindDropdown();
+      } catch (categoryError) {
+        console.warn("No se pudieron cargar los accesos de categorías en el producto.", categoryError);
+      }
       const stock = Number(data.stock) || 0;
       text("detailStock", stock > 0 ? `${stock} unidades disponibles` : "Actualmente agotado");
       $("detailStock").classList.toggle("out", stock <= 0);
