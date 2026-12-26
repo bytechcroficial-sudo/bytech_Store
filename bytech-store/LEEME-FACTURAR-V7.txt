@@ -1,0 +1,33 @@
+BYTECH v7.1 — MEJORA DE FACTURAR, CLIENTES, DESCUENTOS Y ENVÍOS
+
+QUÉ CAMBIÓ
+- El detalle de productos muestra el precio unitario final; las promociones aparecen una sola vez en el resumen.
+- El descuento adicional está separado de los datos del cliente. Su control permanece plegado hasta activarlo; el importe solo se aplica cuando la casilla está marcada. Si no hay descuento, no se muestra ninguna línea de descuento en pantalla ni en el PDF.
+- El PDF usa una tabla más limpia: producto, cantidad, precio unitario final e importe. El resumen presenta cada descuento una sola vez, sin subtotales intermedios redundantes.
+- Se agregó la casilla “Agregar envío”. Al activarla, se muestra el campo para indicar el precio. El envío se suma después de los descuentos y no recibe descuento.
+- Si no se marca envío, no aparece ninguna línea de envío. Si se marca con importe cero, el recibo indica “Gratis”.
+- El módulo de clientes se simplificó: búsqueda por cédula o nombre, sugerencias seleccionables, edición compacta y opción de venta ocasional. El texto usado para buscar nunca se confunde con la identificación guardada en el recibo.
+- Reportes y CSV incorporan el importe de envíos cobrados. El ingreso neto total incluye el envío efectivamente cobrado.
+
+ORDEN DE ACTUALIZACIÓN
+1. Hacé un respaldo de Supabase y de tu proyecto actual.
+2. En Supabase > SQL Editor, ejecutá supabase/upgrade_envios_y_totales.sql.
+3. Publicá la carpeta bytech-store en Netlify (no solo los archivos HTML).
+4. Abrí Facturar y Reportes y recargá con Ctrl + Shift + R.
+
+IMPORTANTE
+- Esta versión espera que la migración v6 de clientes y descuentos ya esté aplicada.
+- Si hubo una venta sin envío en versiones anteriores, queda con shipping_included = false y shipping_cost = 0.
+- La RPC mantiene el cálculo definitivo de productos, descuentos, inventario y total dentro de Supabase. Los parámetros de envío se validan en la base.
+- Los recibos siguen siendo comprobantes comerciales internos de Bytech; no son facturas electrónicas autorizadas por Hacienda.
+
+PRUEBAS RECOMENDADAS
+A. Venta sin descuentos ni envío: no debe aparecer ninguna línea de descuento ni de envío.
+B. Producto con promoción: debe aparecer una sola línea agregada de promociones en el resumen PDF y web.
+C. Descuento adicional: se descuenta después de promociones y antes del envío.
+D. Envío marcado con ₡2.500: se suma ₡2.500 al total y queda guardado en el historial.
+E. Envío desmarcado: el valor escrito no afecta el total ni se guarda como envío.
+F. Envío marcado en ₡0: el PDF debe decir “Gratis”.
+G. Cliente existente: buscarlo, cambiar dirección, guardar cambios y crear venta; el recibo conserva la dirección usada.
+H. Cliente nuevo: crear ficha y venta. Venta ocasional: sin ficha.
+I. Anular venta: conserva el dato histórico de envío y la venta anulada no se incluye en los ingresos efectivos.

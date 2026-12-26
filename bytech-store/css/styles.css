@@ -3380,3 +3380,16 @@ body[data-page="category"] .category-toolbar .catalog-reset-button {
   body[data-page="category"] .category-toolbar .sort-select,
   body[data-page="category"] .category-toolbar .catalog-reset-button { grid-column: 1; }
 }
+
+
+
+/* Accesos superiores del panel administrativo. */
+#dashboardSection > .admin-topbar .admin-top-actions a.admin-button { display: inline-flex; align-items: center; justify-content: center; gap: 7px; text-decoration: none; white-space: nowrap; }
+@media (max-width: 900px) {
+  .admin-topbar { align-items: flex-start; flex-wrap: wrap; }
+  .admin-top-actions { flex-wrap: wrap; justify-content: flex-end; }
+}
+@media (max-width: 560px) {
+  #dashboardSection > .admin-topbar .admin-top-actions { width: 100%; justify-content: flex-start; }
+  #dashboardSection > .admin-topbar .admin-top-actions .admin-button { flex: 1 1 auto; text-align: center; }
+}

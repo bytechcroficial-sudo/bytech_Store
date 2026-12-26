@@ -1,0 +1,102 @@
+BYTECH COSTA RICA — CLIENTES, VENTAS, DESCUENTOS Y REPORTERÍA
+============================================================
+
+Esta versión amplía el módulo oficial Facturar y Reportes. Mantiene el recibo comercial
+interno, PDF, correo (si la función send-receipt está configurada), inventario y anulación
+segura. Agrega un directorio de clientes vinculado a ventas, descuentos desglosados y
+reportes comerciales ampliados.
+
+NOVEDADES
+---------
+1. CLIENTES
+- Se agregó la pestaña Clientes dentro de Facturar y Reportes.
+- Permite registrar y editar nombre, identificación/cédula, teléfono, correo, dirección
+  y observaciones.
+- La identificación es opcional. Cuando se proporciona se normaliza para evitar duplicados
+  aunque se escriba con guiones o espacios.
+- En Facturar, al escribir una identificación, el sistema busca automáticamente la ficha.
+  Si la encuentra, carga sus datos y permite modificar dirección, teléfono, correo y nombre.
+- Los cambios se guardan en la ficha del cliente y la venta mantiene una copia histórica
+  de los datos usados en ese momento.
+- Si la identificación no existe, permite registrar el cliente desde la misma venta o
+  continuar como consumidor ocasional sin asociar una ficha.
+- El cliente no es obligatorio para registrar una venta.
+- Las fichas solo pueden ser consultadas y modificadas por administradores autorizados.
+
+2. DESCUENTOS
+- El descuento del catálogo se calcula desde el precio regular y el precio vigente del
+  producto. La RPC vuelve a consultar los precios en Supabase; no confía en importes del
+  navegador.
+- Se puede aplicar un descuento adicional a la venta, como monto en CRC o porcentaje.
+  Este se calcula sobre el subtotal que queda después de los descuentos propios de producto.
+- Se valida que los descuentos no sean negativos ni superen el importe disponible.
+- La venta guarda subtotal a precio regular, subtotal después de descuentos de producto,
+  descuento de productos, descuento adicional y total neto.
+- El detalle PDF muestra la columna de descuento por producto solo si al menos un producto
+  tiene descuento. En el resumen solo aparecen las líneas de descuento que tengan importe.
+  Cuando no hay descuentos, el recibo muestra subtotal y total sin líneas de descuento.
+- El descuento adicional se presenta como descuento global del recibo, sin repartirlo
+  artificialmente entre los productos.
+
+3. REPORTERÍA
+- Ingresos netos, subtotal a precio regular, descuentos aplicados, ticket promedio,
+  unidades vendidas y ventas anuladas.
+- Desglose de ingresos netos por método de pago.
+- Desglose entre descuentos de catálogo y descuentos adicionales.
+- Indicadores de clientes identificados/registrados y clientes recurrentes (las ventas ocasionales sin datos no inflan el conteo).
+- Top 5 de productos por unidades vendidas, con el importe de sus líneas antes del descuento adicional global.
+- Buscador de ventas también por identificación.
+- Exportación CSV con subtotal, cada tipo de descuento y total neto.
+- Las ventas anuladas no se cuentan como ingresos efectivos.
+
+IMPORTANTE SOBRE EL HISTORIAL ANTERIOR
+--------------------------------------
+Las ventas guardadas antes de esta migración se conservan. Como esos registros no tenían
+un desglose de descuentos, se migran como ventas sin descuento desglosado: el subtotal
+histórico se mantiene y los nuevos campos de descuento quedan en cero. No se inventan ni
+se reconstruyen descuentos antiguos a partir de precios actuales del catálogo.
+
+INSTALACIÓN / ACTUALIZACIÓN DE SUPABASE
+---------------------------------------
+Si ya estás utilizando el paquete Facturar y Reportes con anulaciones v5:
+1. Hacé un respaldo de Supabase.
+2. En Supabase > SQL Editor, ejecutá SOLO:
+   supabase/upgrade_clientes_descuentos_reporteria.sql
+
+Si estás instalando el módulo oficial por primera vez en la tienda:
+1. Ejecutá supabase/upgrade_facturar_reportes.sql.
+2. Ejecutá supabase/upgrade_anular_ventas_y_logo_supabase.sql.
+3. Ejecutá supabase/upgrade_clientes_descuentos_reporteria.sql.
+
+No ejecutes schema.sql sobre una base existente. Ese archivo es para una instalación nueva.
+La migración de clientes y descuentos es idempotente y conserva los registros existentes.
+
+PUBLICACIÓN
+-----------
+1. Publicá el contenido completo de la carpeta bytech-store en Netlify, reemplazando los
+   archivos de la versión anterior.
+2. Abrí Facturar y Reportes y recargá con Ctrl + Shift + R.
+3. Verificá que el estado indique conexión con Supabase y que cargue la pestaña Clientes.
+4. Registrá un cliente de prueba, buscá su identificación desde Facturar y ajustá la dirección.
+5. Probá una venta con un producto que ya tenga descuento y otra sin descuento.
+6. Probá un descuento adicional de monto y uno porcentual. Revisá el PDF y el CSV.
+7. Probá una venta ocasional sin cliente ni identificación.
+8. Finalmente probá la anulación de una venta de prueba y verificá la restitución de inventario.
+
+ALCANCE DEL COMPROBANTE
+----------------------
+Bytech actualmente registra recibos comerciales internos. Este módulo no emite factura
+electrónica autorizada por Hacienda ni calcula impuestos tributarios. Los descuentos que
+se muestran son descuentos comerciales del recibo; no deben interpretarse como una
+integración fiscal o una factura electrónica.
+
+SEGURIDAD Y LÍMITES DE VALIDACIÓN
+---------------------------------
+- Directorio de clientes protegido por RLS y permisos de administrador.
+- Las ventas conservan los datos del cliente como estaban al momento de la operación.
+- Inventario, precio del catálogo, descuentos y total de cada venta se validan dentro de
+  una única RPC transaccional de Supabase.
+- Se verificó la sintaxis JavaScript con Node, la correspondencia de IDs del módulo HTML y la integridad del ZIP de entrega.
+- No se pudo ejecutar la migración ni probar las RPC contra tu proyecto Supabase real desde
+  este entorno. La prueba final requiere ejecutar el SQL en tu proyecto y hacer las pruebas
+  de usuario indicadas arriba.

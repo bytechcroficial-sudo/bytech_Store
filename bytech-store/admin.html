@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="css/styles.css?v=20261208-banner-geometria-v13">
+  <link rel="stylesheet" href="css/styles.css?v=20261224-facturacion-oficial">
 </head>
 <body class="admin-body">
   <main class="admin-shell">
@@ -58,8 +58,8 @@
 
     <section id="dashboardSection" class="hidden">
       <div class="admin-topbar" style="margin-bottom:20px">
-        <div><p class="eyebrow">PANEL DE CONTROL</p><h1 class="admin-title">Productos e inventario</h1><p class="admin-subtitle">Los cambios se guardan directamente en la base de datos.</p></div>
-        <div class="admin-top-actions"><span id="adminEmail" class="back-link"></span></div>
+        <div><p class="eyebrow">PANEL DE CONTROL</p><h1 class="admin-title">Administración de Bytech</h1><p class="admin-subtitle">Administrá productos e inventario de Bytech desde un solo lugar.</p></div>
+        <div class="admin-top-actions"><span id="adminEmail" class="back-link"></span><a class="admin-button primary" href="facturar-reportes.html">Facturar y Reportes <span aria-hidden="true">↗</span></a><a class="admin-button" href="homepage-admin.html">Personalizar página principal <span aria-hidden="true">↗</span></a></div>
       </div>
       <div class="admin-layout">
         <details class="admin-card admin-disclosure admin-product-editor-disclosure" id="productEditorDisclosure">
@@ -124,10 +124,6 @@
             </div>
           </details>
         <aside class="admin-panel">
-          <section class="admin-card homepage-editor-entry">
-            <div class="admin-section-header"><div><h2>Personalizar página principal</h2><p class="admin-hint">Elegí qué mostrar en la tienda, qué productos destacar y cómo presentar las marcas.</p></div></div>
-            <a class="admin-button primary homepage-editor-link" href="homepage-admin.html">Abrir editor de página principal <span aria-hidden="true">↗</span></a>
-          </section>
           <details class="admin-card admin-disclosure" id="catalogOptionsDisclosure">
             <summary class="admin-disclosure-summary">
               <span class="admin-disclosure-title">Marcas y categorías<small>Crear, renombrar, buscar o eliminar opciones</small></span>
@@ -220,7 +216,7 @@
           <section class="admin-card admin-info-card">
             <h2>Información importante</h2>
             <p class="admin-hint">Los productos activos se muestran automáticamente en la tienda. Los productos ocultos permanecen guardados en Supabase, pero no aparecen al público.</p>
-            <p class="admin-hint">El stock se administra manualmente. Como el checkout se realiza por WhatsApp y no se registra una orden en la web, el inventario no se descuenta automáticamente.</p>
+            <p class="admin-hint">El módulo Facturar y Reportes registra operaciones reales en Supabase y actualiza las existencias en la misma transacción. Abrilo desde el botón superior.</p>
             <p class="admin-hint">Las imágenes seleccionadas se suben a Supabase Storage y quedan asociadas al producto. La imagen marcada como portada se utiliza en el catálogo y las restantes aparecen en la galería.</p>
             <p class="admin-hint">El descuento se calcula con base en el precio normal y el precio rebajado. El porcentaje no se digita manualmente.</p>
           </section>
@@ -234,6 +230,6 @@
   <script src="js/config.js"></script>
   <script src="js/supabase-client.js"></script>
   <script src="js/branding.js"></script>
-  <script src="js/admin.js?v=20261207-byte-refine-v6"></script>
+  <script src="js/admin.js?v=20261224-facturacion-oficial"></script>
 </body>
 </html>

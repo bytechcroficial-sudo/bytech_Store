@@ -1,0 +1,14 @@
+BYTECH · AJUSTE DE ORDEN DE TOTALES · V9
+
+CAMBIOS
+- El bloque de resumen de Facturar ahora aparece después de los controles de envío y descuento adicional.
+- El orden de lectura es: subtotal a precio regular, descuentos de producto, subtotal con promociones (si aplica), descuento adicional (si aplica), envío (si aplica), subtotal final y total.
+- El subtotal final se calcula después de aplicar todos los descuentos y sumar el envío. El total coincide con ese subtotal porque el recibo comercial interno no calcula impuestos.
+- El PDF presenta también el subtotal final después de todos los ajustes y antes de destacar el total.
+- No cambia el esquema de Supabase ni requiere ejecutar SQL.
+
+DESPLIEGUE
+1. Respaldá la versión publicada.
+2. Reemplazá los archivos del sitio por el contenido de la carpeta bytech-store de este ZIP.
+3. No ejecutes migraciones SQL por esta actualización.
+4. Probá una venta con descuento de producto, descuento adicional y envío; verificá que subtotal final y total aparezcan al final.

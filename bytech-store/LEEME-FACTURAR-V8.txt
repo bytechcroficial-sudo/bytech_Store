@@ -1,0 +1,18 @@
+BYTECH · ACTUALIZACIÓN DEL MÓDULO FACTURAR · V8
+
+CAMBIOS
+- En el PDF, la tabla utiliza precio regular y subtotal bruto por línea. Los descuentos aparecen una sola vez en el resumen, con signo ASCII para evitar caracteres extraños en jsPDF.
+- El resumen indica subtotal a precio regular, descuentos aplicados, envío (si se incluyó) y total.
+- En la pantalla de Facturar, las líneas con promoción muestran importe regular y neto, y se agrega el subtotal después de promociones para hacer evidente el cálculo.
+- El formulario de venta ya no permite editar ni crear fichas de clientes. Ahora se escribe cédula/nombre, se presiona Seleccionar y se elige el cliente correcto entre las coincidencias.
+- La ficha seleccionada se muestra de forma compacta; se puede cambiar o quitar. Para crear o modificar clientes se usa el panel Clientes.
+- Las ventas ocasionales siguen disponibles.
+
+DESPLIEGUE
+1. Respaldá el sitio actual.
+2. Reemplazá en Netlify los archivos del sitio por el contenido de la carpeta bytech-store de este ZIP.
+3. No hay migración SQL nueva para v8. Se conserva el esquema v7 de clientes, descuentos y envío.
+4. Probá un producto con promoción, uno sin promoción, una venta con descuento adicional, una venta con envío, y la selección entre dos clientes con nombres parecidos.
+
+NOTA
+Este módulo genera recibos comerciales internos de Bytech, no facturas electrónicas autorizadas por Hacienda.

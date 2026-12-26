@@ -1,0 +1,1421 @@
+(() => {
+  "use strict";
+
+  const $ = id => document.getElementById(id);
+  const money = new Intl.NumberFormat("es-CR", { style: "currency", currency: "CRC", maximumFractionDigits: 0 });
+  const dateTime = new Intl.DateTimeFormat("es-CR", { dateStyle: "medium", timeStyle: "short", timeZone: "America/Costa_Rica" });
+  const dateOnly = new Intl.DateTimeFormat("es-CR", { dateStyle: "medium", timeZone: "America/Costa_Rica" });
+
+  let db = null;
+  let currentUser = null;
+  let adminReady = false;
+  let products = [];
+  let selectedItems = [];
+  let reportSalesAll = [];
+  let customersCache = [];
+  let selectedCustomer = null;
+  let customerLookupToken = 0;
+  let logoDataUrl = "";
+  let logoPreviewObjectUrl = "";
+  let reportTruncated = false;
+
+  const esc = value => String(value ?? "").replace(/[&<>"']/g, char => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[char]);
+  const fmtMoney = value => money.format(Number(value) || 0);
+  const fmtDate = value => {
+    try { return dateTime.format(new Date(value)); } catch { return String(value || "—"); }
+  };
+  const setStatus = (message, type = "") => {
+    const node = $("globalStatus");
+    node.textContent = message || "";
+    node.className = `sales-global-status${type ? ` ${type}` : ""}`;
+  };
+  const setConnection = (message, failed = false) => {
+    const node = $("connectionPill");
+    node.innerHTML = `<i></i>${esc(message)}`;
+    node.classList.toggle("is-error", failed);
+  };
+  const setBusy = (button, busy, label) => {
+    if (!button) return;
+    if (busy) {
+      if (!button.dataset.originalText) button.dataset.originalText = button.innerHTML;
+      button.disabled = true;
+      if (label) button.textContent = label;
+    } else {
+      button.disabled = false;
+      if (button.dataset.originalText) button.innerHTML = button.dataset.originalText;
+      delete button.dataset.originalText;
+    }
+  };
+
+  function effectivePrice(product) {
+    const raw = product?.price ?? product?.discount_price ?? product?.normal_price ?? 0;
+    const value = Number(raw);
+    return Number.isFinite(value) && value >= 0 ? value : 0;
+  }
+
+  function regularPrice(product) {
+    const regular = Number(product?.normal_price);
+    return Number.isFinite(regular) && regular > 0 ? Math.max(regular, effectivePrice(product)) : effectivePrice(product);
+  }
+
+  function saleTotals() {
+    const gross = selectedItems.reduce((sum, item) => sum + regularPrice(item.product) * item.quantity, 0);
+    const netBeforeExtra = selectedItems.reduce((sum, item) => sum + effectivePrice(item.product) * item.quantity, 0);
+    const productDiscount = Math.max(0, gross - netBeforeExtra);
+    const discountEnabled = Boolean($("saleDiscountEnabled")?.checked);
+    const type = $("saleDiscountType")?.value || "amount";
+    const raw = discountEnabled ? Math.max(0, Number($("saleDiscountValue")?.value) || 0) : 0;
+    const requestedExtra = type === "percent" ? netBeforeExtra * raw / 100 : raw;
+    const extraDiscount = Math.min(netBeforeExtra, Math.max(0, requestedExtra));
+    const shippingIncluded = Boolean($("shippingIncluded")?.checked);
+    const enteredShipping = Math.max(0, Number($("shippingCost")?.value) || 0);
+    const shippingCost = shippingIncluded ? enteredShipping : 0;
+    return { gross, netBeforeExtra, productDiscount, extraDiscount, shippingIncluded, shippingCost, merchandiseTotal: Math.max(0, netBeforeExtra - extraDiscount), total: Math.max(0, netBeforeExtra - extraDiscount) + shippingCost };
+  }
+
+  function unitCount() {
+    return selectedItems.reduce((sum, item) => sum + item.quantity, 0);
+  }
+
+  function normalizeIdentification(value) {
+    return String(value || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
+  }
+
+  async function ensureAdmin() {
+    db = window.getBytechSupabase();
+    const { data, error } = await db.auth.getSession();
+    if (error) throw error;
+    if (!data.session?.user) {
+      throw new Error("No hay una sesión activa. Iniciá sesión desde el panel de administración.");
+    }
+    currentUser = data.session.user;
+    const { data: admin, error: adminError } = await db.from("admin_users")
+      .select("user_id").eq("user_id", currentUser.id).maybeSingle();
+    if (adminError) throw adminError;
+    if (!admin) throw new Error("Tu usuario no tiene permisos de administrador para usar Facturar y Reportes.");
+    adminReady = true;
+  }
+
+  async function imageBlobToPngDataUrl(blob) {
+    const objectUrl = URL.createObjectURL(blob);
+    try {
+      const image = await new Promise((resolve, reject) => {
+        const img = new Image();
+        img.onload = () => resolve(img);
+        img.onerror = () => reject(new Error("No se pudo abrir la imagen del logo."));
+        img.src = objectUrl;
+      });
+      const scale = Math.min(1, 1400 / Math.max(image.naturalWidth, image.naturalHeight));
+      const canvas = document.createElement("canvas");
+      canvas.width = Math.max(1, Math.round(image.naturalWidth * scale));
+      canvas.height = Math.max(1, Math.round(image.naturalHeight * scale));
+      const context = canvas.getContext("2d");
+      if (!context) throw new Error("No se pudo preparar el logo para el PDF.");
+      context.drawImage(image, 0, 0, canvas.width, canvas.height);
+      return canvas.toDataURL("image/png");
+    } finally {
+      URL.revokeObjectURL(objectUrl);
+    }
+  }
+
+  function updateReceiptLogoPreview(src = "") {
+    const image = $("receiptLogoPreview");
+    const empty = $("receiptLogoPreviewEmpty");
+    if (!image || !empty) return;
+    if (src) {
+      image.src = src;
+      image.classList.remove("hidden");
+      empty.classList.add("hidden");
+    } else {
+      image.removeAttribute("src");
+      image.classList.add("hidden");
+      empty.classList.remove("hidden");
+    }
+  }
+
+  async function loadLogoForPdf() {
+    try {
+      const { data, error } = await db.from("store_settings")
+        .select("value")
+        .eq("key", "logo_url")
+        .maybeSingle();
+      if (error) throw error;
+      const logoUrl = String(data?.value || "").trim();
+      if (!logoUrl) {
+        logoDataUrl = "";
+        updateReceiptLogoPreview("");
+        setReceiptLogoStatus("No hay un logo configurado. Agregalo desde Personalizar página principal.", "error");
+        return;
+      }
+      if (!/^https?:\/\//i.test(logoUrl)) throw new Error("La dirección del logo configurado no es válida.");
+      const response = await fetch(logoUrl, { mode: "cors", cache: "no-store", credentials: "omit" });
+      if (!response.ok) throw new Error(`No se pudo descargar el logo desde Supabase (${response.status}).`);
+      const blob = await response.blob();
+      if (!String(blob.type || "").startsWith("image/")) throw new Error("El archivo configurado como logo no es una imagen válida.");
+      logoDataUrl = await imageBlobToPngDataUrl(blob);
+      if (logoPreviewObjectUrl) URL.revokeObjectURL(logoPreviewObjectUrl);
+      logoPreviewObjectUrl = URL.createObjectURL(blob);
+      updateReceiptLogoPreview(logoPreviewObjectUrl);
+      setReceiptLogoStatus("Logo cargado desde la configuración de Bytech en Supabase.", "success");
+    } catch (error) {
+      console.error("No se pudo cargar el logo de Supabase para el PDF:", error);
+      logoDataUrl = "";
+      updateReceiptLogoPreview("");
+      setReceiptLogoStatus(error.message || "No se pudo cargar el logo desde Supabase.", "error");
+    }
+  }
+
+  function setReceiptLogoStatus(message, type = "") {
+    const node = $("receiptLogoStatus");
+    if (!node) return;
+    node.textContent = message;
+    node.className = `sales-logo-status${type ? ` ${type}` : ""}`;
+  }
+
+  async function loadProducts() {
+    const { data, error } = await db.from("products")
+      .select("id,slug,title,brand,price,normal_price,discount_price,stock,status")
+      .eq("status", "active").gt("stock", 0).order("title", { ascending: true }).limit(2000);
+    if (error) throw error;
+    products = data || [];
+    renderSearchResults();
+  }
+
+  function renderSearchResults() {
+    const query = $("productSearch").value.trim().toLocaleLowerCase("es");
+    const container = $("productSearchResults");
+    if (query.length < 2) {
+      container.innerHTML = '<p class="sales-search-hint">Escribí al menos 2 caracteres para buscar por código o nombre.</p>';
+      return;
+    }
+    const matches = products.filter(product => {
+      const haystack = [product.slug, product.title, product.brand].filter(Boolean).join(" ").toLocaleLowerCase("es");
+      return haystack.includes(query);
+    }).slice(0, 12);
+    if (!matches.length) {
+      container.innerHTML = '<p class="sales-search-hint">No se encontraron productos activos con existencias para esa búsqueda.</p>';
+      return;
+    }
+    container.innerHTML = matches.map(product => `
+      <article class="sales-search-result">
+        <div class="sales-search-product"><strong>${esc(product.title)}</strong><small>Código: ${esc(product.slug || "—")} · ${esc(product.brand || "Sin marca")} · Stock: ${Number(product.stock) || 0}</small></div>
+        <div class="sales-search-price">${esc(fmtMoney(effectivePrice(product)))}${regularPrice(product) > effectivePrice(product) ? `<small class="sales-product-was-price">${esc(fmtMoney(regularPrice(product)))}</small>` : ""}</div>
+        <button type="button" data-add-product="${esc(product.id)}">Agregar ＋</button>
+      </article>`).join("");
+  }
+
+  function addProduct(productId) {
+    const product = products.find(item => item.id === productId);
+    const quantity = Math.floor(Number($("productSearchQty").value));
+    if (!product) return setStatus("No se encontró el producto seleccionado. Actualizá el catálogo.", "error");
+    if (!Number.isInteger(quantity) || quantity < 1) return setStatus("La cantidad debe ser un número entero mayor que cero.", "error");
+    const existing = selectedItems.find(item => item.product.id === product.id);
+    const nextQuantity = quantity + (existing?.quantity || 0);
+    if (nextQuantity > Number(product.stock)) return setStatus(`Inventario insuficiente para ${product.title}. Disponible: ${product.stock}.`, "error");
+    if (existing) existing.quantity = nextQuantity;
+    else selectedItems.push({ product, quantity });
+    $("productSearch").value = "";
+    $("productSearchQty").value = "1";
+    renderSearchResults();
+    renderCart();
+    setStatus(`${product.title} agregado al detalle.`, "success");
+  }
+
+  function renderCart() {
+    const list = $("saleItemsList");
+    if (!selectedItems.length) {
+      list.innerHTML = '<p class="sales-empty-state">Todavía no agregaste productos.</p>';
+    } else {
+      list.innerHTML = selectedItems.map(item => {
+        const regular = regularPrice(item.product);
+        const current = effectivePrice(item.product);
+        const perUnitDiscount = Math.max(0, regular - current);
+        const lineRegular = regular * item.quantity;
+        const lineNet = current * item.quantity;
+        const priceInfo = perUnitDiscount > 0
+          ? `<small class="sales-cart-meta">${esc(item.product.slug || "Sin código")} · ${esc(item.product.brand || "Bytech")} · Stock ${Number(item.product.stock)}</small><span class="sales-cart-price-note"><s>${esc(fmtMoney(regular))}</s><b>${esc(fmtMoney(current))}</b> por unidad <em>Promoción aplicada</em></span>`
+          : `<small class="sales-cart-meta">${esc(item.product.slug || "Sin código")} · ${esc(item.product.brand || "Bytech")} · Stock ${Number(item.product.stock)}</small><span class="sales-cart-price-note"><b>${esc(fmtMoney(current))}</b> por unidad</span>`;
+        const lineAmount = perUnitDiscount > 0
+          ? `<span class="sales-cart-line-amount"><small>Regular <s>${esc(fmtMoney(lineRegular))}</s></small><strong>Con promoción ${esc(fmtMoney(lineNet))}</strong></span>`
+          : `<span class="sales-cart-line-amount"><strong>${esc(fmtMoney(lineNet))}</strong></span>`;
+        return `<article class="sales-cart-row" data-cart-row="${esc(item.product.id)}">
+          <div class="sales-cart-copy"><strong>${esc(item.product.title)}</strong>${priceInfo}</div>
+          <input type="number" min="1" max="${Number(item.product.stock)}" step="1" value="${item.quantity}" data-cart-qty="${esc(item.product.id)}" aria-label="Cantidad de ${esc(item.product.title)}">
+          ${lineAmount}
+          <button type="button" class="sales-cart-remove" data-remove-cart="${esc(item.product.id)}" aria-label="Quitar ${esc(item.product.title)}">×</button>
+        </article>`;
+      }).join("");
+    }
+    const totals = saleTotals();
+    $("saleGrossSubtotalLabel").textContent = "Subtotal a precio regular";
+    $("saleGrossSubtotal").textContent = fmtMoney(totals.gross);
+    $("saleProductDiscount").textContent = `- ${fmtMoney(totals.productDiscount)}`;
+    $("saleExtraDiscount").textContent = `- ${fmtMoney(totals.extraDiscount)}`;
+    $("salePromoSubtotal").textContent = fmtMoney(totals.netBeforeExtra);
+    $("salePromoSubtotalRow").classList.toggle("hidden", totals.productDiscount <= 0.009);
+    $("saleProductDiscountRow").classList.toggle("hidden", totals.productDiscount <= 0.009);
+    $("saleExtraDiscountRow").classList.toggle("hidden", totals.extraDiscount <= 0.009);
+    $("saleDiscountFields").classList.toggle("hidden", !$("saleDiscountEnabled").checked);
+    $("shippingCostWrap").classList.toggle("hidden", !totals.shippingIncluded);
+    $("saleShippingRow").classList.toggle("hidden", !totals.shippingIncluded);
+    $("saleShippingAmount").textContent = totals.shippingCost > 0 ? fmtMoney(totals.shippingCost) : "Gratis";
+    $("saleAdjustedSubtotal").textContent = fmtMoney(totals.total);
+    $("saleTotal").textContent = fmtMoney(totals.total);
+    $("cartItemCount").textContent = `${unitCount()} ${unitCount() === 1 ? "unidad" : "unidades"}`;
+    $("summaryTotal").textContent = fmtMoney(totals.total);
+    $("summaryUnits").textContent = String(unitCount());
+  }
+
+  function updateSummaryFields() {
+    $("summaryCustomer").textContent = $("customerName").value.trim() || "Consumidor ocasional";
+    $("summaryDocument").textContent = "Recibo comercial";
+  }
+
+  function handleCartAction(event) {
+    const remove = event.target.closest("[data-remove-cart]");
+    if (remove) {
+      selectedItems = selectedItems.filter(item => item.product.id !== remove.dataset.removeCart);
+      renderCart();
+      return;
+    }
+    const qtyInput = event.target.closest("[data-cart-qty]");
+    if (qtyInput) {
+      const item = selectedItems.find(row => row.product.id === qtyInput.dataset.cartQty);
+      if (!item) return;
+      const value = Math.floor(Number(qtyInput.value));
+      item.quantity = Number.isInteger(value) && value > 0 ? Math.min(value, Number(item.product.stock)) : 1;
+      renderCart();
+    }
+  }
+
+  function clearForm() {
+    $("saleForm").reset();
+    selectedItems = [];
+    clearSaleCustomer();
+    $("saleDiscountEnabled").checked = false;
+    $("saleDiscountValue").value = "0";
+    $("shippingIncluded").checked = false;
+    $("shippingCost").value = "0";
+    $("productSearchQty").value = "1";
+    renderSearchResults();
+    renderCart();
+    updateSummaryFields();
+    setStatus("Formulario limpio.");
+    $("productSearch").focus();
+  }
+
+  function addLogoToPdf(doc, x, y, maxWidth, maxHeight) {
+    if (logoDataUrl) {
+      try {
+        const props = doc.getImageProperties(logoDataUrl);
+        const ratio = Math.min(maxWidth / props.width, maxHeight / props.height);
+        const width = props.width * ratio;
+        const height = props.height * ratio;
+        let type = "PNG";
+        if (logoDataUrl.startsWith("data:image/jpeg")) type = "JPEG";
+        if (logoDataUrl.startsWith("data:image/webp")) type = "WEBP";
+        doc.addImage(logoDataUrl, type, x + (maxWidth - width) / 2, y + (maxHeight - height) / 2, width, height, undefined, "FAST");
+        return true;
+      } catch (error) {
+        console.warn("No se pudo incrustar el logo en el PDF:", error);
+      }
+    }
+    doc.setFillColor(77, 163, 255);
+    doc.roundedRect(x, y + 3, 15, 15, 3, 3, "F");
+    doc.setTextColor(6, 17, 31);
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(13);
+    doc.text("B", x + 5, y + 13.5);
+    doc.setTextColor(245, 249, 255);
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(17);
+    doc.text("BYTECH", x + 20, y + 11.5);
+    doc.setTextColor(164, 184, 207);
+    doc.setFont("helvetica", "normal");
+    doc.setFontSize(7);
+    doc.text("COSTA RICA  ·  TECNOLOGÍA Y AUDIO", x + 20, y + 18);
+    return false;
+  }
+
+  function pdfMoney(value) {
+    const amount = Math.round(Number(value) || 0);
+    const plain = String(amount).replace(/\B(?=(\d{3})+(?!\d))/g, " ");
+    return `CRC ${plain}`;
+  }
+
+  function buildPdf(sale) {
+    if (!window.jspdf?.jsPDF) throw new Error("No se pudo cargar el generador de PDF. Actualizá la página e intentá de nuevo.");
+    const { jsPDF } = window.jspdf;
+    const doc = new jsPDF({ unit: "mm", format: "a4", compress: true });
+    if (typeof doc.autoTable !== "function") throw new Error("No se pudo cargar el componente de tablas del PDF. Revisá tu conexión e intentá de nuevo.");
+    const pageWidth = doc.internal.pageSize.getWidth();
+    const pageHeight = doc.internal.pageSize.getHeight();
+    const left = 15;
+    const right = pageWidth - 15;
+    const width = right - left;
+    const items = Array.isArray(sale.bytech_sale_items) ? sale.bytech_sale_items : (Array.isArray(sale.items) ? sale.items : []);
+    const isCancelled = sale.sale_status === "cancelled";
+    const docLabel = isCancelled ? "COMPROBANTE DE VENTA · ANULADO" : "COMPROBANTE DE VENTA";
+
+    // Cabecera de marca.
+    doc.setFillColor(7, 11, 20);
+    doc.rect(0, 0, pageWidth, 48, "F");
+    doc.setFillColor(77, 163, 255);
+    doc.rect(0, 47, pageWidth * .68, 1.1, "F");
+    doc.setFillColor(128, 101, 255);
+    doc.rect(pageWidth * .68, 47, pageWidth * .32, 1.1, "F");
+    addLogoToPdf(doc, left, 9, 68, 29);
+    doc.setTextColor(183, 199, 218);
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(7);
+    doc.text(docLabel, right, 13, { align: "right" });
+    doc.setTextColor(245, 249, 255);
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(13);
+    doc.text(String(sale.receipt_number || ""), right, 22, { align: "right" });
+    doc.setTextColor(158, 178, 200);
+    doc.setFont("helvetica", "normal");
+    doc.setFontSize(8);
+    doc.text(fmtDate(sale.created_at), right, 30, { align: "right" });
+    doc.setTextColor(132, 156, 182);
+    doc.setFontSize(6.5);
+    doc.text("COSTA RICA  ·  MONEDA CRC", right, 37, { align: "right" });
+    if (isCancelled) {
+      doc.setTextColor(255, 190, 196);
+      doc.setFont("helvetica", "bold");
+      doc.setFontSize(8);
+      doc.text("VENTA ANULADA", right, 43, { align: "right" });
+    }
+
+    let y = 58;
+    const sectionTitle = (title, subtitle = "") => {
+      doc.setFont("helvetica", "bold");
+      doc.setFontSize(8.5);
+      doc.setTextColor(28, 47, 71);
+      doc.text(title.toUpperCase(), left, y);
+      if (subtitle) {
+        doc.setFont("helvetica", "normal");
+        doc.setFontSize(6.5);
+        doc.setTextColor(118, 136, 158);
+        doc.text(subtitle, right, y, { align: "right" });
+      }
+      doc.setDrawColor(220, 229, 238);
+      doc.setLineWidth(.3);
+      doc.line(left, y + 2, right, y + 2);
+      y += 9;
+    };
+    const cardField = (label, value, x, atY, maxWidth) => {
+      if (!value) return;
+      doc.setFont("helvetica", "bold");
+      doc.setFontSize(6);
+      doc.setTextColor(118, 136, 158);
+      doc.text(label.toUpperCase(), x, atY);
+      doc.setFont("helvetica", "normal");
+      doc.setFontSize(8);
+      doc.setTextColor(39, 55, 75);
+      const lines = doc.splitTextToSize(String(value), maxWidth).slice(0, 2);
+      doc.text(lines, x, atY + 4);
+    };
+
+    sectionTitle("Información del cliente", "DATOS DEL COMPRADOR");
+    const customerValues = [
+      ["Cliente", sale.customer_name || "Consumidor final"],
+      ["Identificación", sale.customer_identification],
+      ["Teléfono", sale.customer_phone],
+      ["Correo", sale.customer_email],
+      ["Dirección", sale.customer_address]
+    ].filter(([, value]) => String(value || "").trim());
+    const cols = 2;
+    const fieldRows = Math.ceil(customerValues.length / cols);
+    const fieldH = 14;
+    const boxH = Math.max(22, fieldRows * fieldH + 5);
+    doc.setFillColor(246, 249, 252);
+    doc.setDrawColor(229, 235, 242);
+    doc.roundedRect(left, y - 3, width, boxH, 2.5, 2.5, "FD");
+    customerValues.forEach(([label, value], index) => {
+      const col = index % 2;
+      const row = Math.floor(index / 2);
+      const x = left + 6 + col * (width / 2);
+      cardField(label, value, x, y + 4 + row * fieldH, width / 2 - 13);
+    });
+    y += boxH + 8;
+
+    if (sale.seller_name || sale.seller_identification || sale.seller_contact) {
+      sectionTitle("Información del vendedor");
+      const sellerLines = [
+        sale.seller_name ? `Nombre: ${sale.seller_name}` : "",
+        sale.seller_identification ? `Identificación: ${sale.seller_identification}` : "",
+        sale.seller_contact ? `Contacto: ${sale.seller_contact}` : ""
+      ].filter(Boolean);
+      doc.setFont("helvetica", "normal");
+      doc.setFontSize(7.5);
+      doc.setTextColor(61, 79, 100);
+      doc.text(doc.splitTextToSize(sellerLines.join("     ·     "), width), left, y);
+      y += 8;
+    }
+
+    sectionTitle("Detalle de productos", `${items.length} ${items.length === 1 ? "línea" : "líneas"}`);
+    const tableRows = items.map(item => {
+      const quantity = Number(item.quantity || 0);
+      const regularUnit = Number(item.unit_regular_price ?? item.unit_price ?? 0);
+      return [
+        `${item.product_name || "Producto"}${item.product_brand ? `\n${item.product_brand}` : ""}${item.product_code ? `  ·  ${item.product_code}` : ""}`,
+        String(quantity),
+        pdfMoney(regularUnit),
+        pdfMoney(regularUnit * quantity)
+      ];
+    });
+    const tableHead = ["PRODUCTO / CÓDIGO", "CANT.", "PRECIO REGULAR", "SUBTOTAL"];
+    const itemColumnStyles = {
+      0: { cellWidth: 96 },
+      1: { cellWidth: 16, halign: "center" },
+      2: { cellWidth: 32, halign: "right" },
+      3: { cellWidth: 34, halign: "right", fontStyle: "bold" }
+    };
+    doc.autoTable({
+      startY: y,
+      head: [tableHead],
+      body: tableRows,
+      theme: "striped",
+      margin: { left, right: pageWidth - right, bottom: 24 },
+      styles: { font: "helvetica", fontSize: 7.5, cellPadding: 3.2, textColor: [47, 64, 83], lineColor: [229, 235, 242], lineWidth: .15, overflow: "linebreak", valign: "middle" },
+      headStyles: { fillColor: [10, 24, 42], textColor: [235, 243, 252], fontStyle: "bold", fontSize: 7, cellPadding: 3.5 },
+      alternateRowStyles: { fillColor: [247, 250, 253] },
+      columnStyles: itemColumnStyles,
+      didDrawPage: () => {
+        if (doc.internal.getCurrentPageInfo().pageNumber > 1) {
+          doc.setFillColor(7, 11, 20);
+          doc.rect(0, 0, pageWidth, 13, "F");
+          doc.setTextColor(223, 234, 246);
+          doc.setFont("helvetica", "bold");
+          doc.setFontSize(7);
+          doc.text("BYTECH COSTA RICA  ·  COMPROBANTE DE VENTA", left, 8.5);
+        }
+      }
+    });
+    y = doc.lastAutoTable.finalY + 9;
+
+    // Resumen compacto: los descuentos se detallan una sola vez y el envío se suma después.
+    const summaryWidth = 96;
+    const summaryX = right - summaryWidth;
+    const saleGross = Number(sale.subtotal ?? sale.total ?? 0);
+    const productDiscount = Number(sale.product_discount_total || 0);
+    const extraSaleDiscount = Number(sale.sale_discount_total || 0);
+    const shippingIncluded = Boolean(sale.shipping_included);
+    const shippingCost = shippingIncluded ? Number(sale.shipping_cost || 0) : 0;
+    const summaryRows = [{ label: "Subtotal a precio regular", value: saleGross }];
+    if (productDiscount > 0.009) {
+      summaryRows.push({ label: "Descuento por promociones", value: -productDiscount, discount: true });
+    }
+    if (extraSaleDiscount > 0.009) summaryRows.push({ label: "Descuento adicional", value: -extraSaleDiscount, discount: true });
+    if (shippingIncluded) summaryRows.push({ label: "Envío", value: shippingCost, shipping: true });
+    const finalSubtotal = Number(sale.total || 0);
+    summaryRows.push({ label: "Subtotal", value: finalSubtotal, subtotal: true });
+    const summaryHeight = 13 + summaryRows.length * 7.2 + 22;
+    if (y + summaryHeight + 25 > pageHeight - 24) { doc.addPage(); y = 22; }
+    doc.setFillColor(246, 249, 252);
+    doc.setDrawColor(224, 232, 240);
+    doc.roundedRect(summaryX - 3, y - 5, summaryWidth + 3, summaryHeight, 2.5, 2.5, "FD");
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(7);
+    doc.setTextColor(65, 83, 103);
+    doc.text("RESUMEN DE LA VENTA", summaryX + 2, y + 1);
+    y += 9;
+    summaryRows.forEach(row => {
+      doc.setFont("helvetica", row.subtle ? "bold" : "normal");
+      doc.setFontSize(7.1);
+      if (row.discount) doc.setTextColor(37, 137, 94);
+      else if (row.subtotal) doc.setTextColor(47, 66, 85);
+      else if (row.subtle) doc.setTextColor(71, 91, 111);
+      else doc.setTextColor(91, 108, 128);
+      doc.text(row.label, summaryX + 2, y);
+      const valueLabel = row.discount ? `- ${pdfMoney(Math.abs(row.value))}` : (row.shipping && row.value <= 0 ? "Gratis" : pdfMoney(row.value));
+      doc.setFont("helvetica", row.subtotal ? "bold" : "normal");
+      doc.setTextColor(row.discount ? 31 : 47, row.discount ? 130 : 66, row.discount ? 87 : 85);
+      doc.text(valueLabel, right - 2, y, { align: "right" });
+      y += row.subtotal ? 8.2 : 7.2;
+    });
+    y += 2;
+    doc.setFillColor(8, 20, 36);
+    doc.roundedRect(summaryX - 3, y - 4.5, summaryWidth + 3, 18, 2, 2, "F");
+    doc.setFillColor(77, 163, 255);
+    doc.roundedRect(summaryX - 3, y - 4.5, 2, 18, 1, 1, "F");
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(8);
+    doc.setTextColor(183, 202, 225);
+    doc.text("TOTAL", summaryX + 2, y + 2.5);
+    doc.setTextColor(143, 201, 255);
+    doc.setFontSize(11.5);
+    doc.text(pdfMoney(sale.total), right - 2, y + 2.5, { align: "right" });
+
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(6.5);
+    doc.setTextColor(117, 135, 155);
+    doc.text("MÉTODO DE PAGO", left, y - 1);
+    doc.setFont("helvetica", "normal");
+    doc.setFontSize(8);
+    doc.setTextColor(42, 60, 81);
+    doc.text(String(sale.payment_method || "No especificado"), left, y + 5);
+    y += 24;
+
+    if (isCancelled) {
+      if (y > pageHeight - 48) { doc.addPage(); y = 22; }
+      sectionTitle("Anulación de la venta", "REGISTRO ADMINISTRATIVO");
+      doc.setFillColor(255, 244, 245);
+      doc.setDrawColor(245, 205, 210);
+      const reasonLines = doc.splitTextToSize(String(sale.cancellation_reason || "Sin motivo indicado"), width - 12);
+      const cancelBoxHeight = Math.max(18, reasonLines.length * 4 + 10);
+      doc.roundedRect(left, y - 3, width, cancelBoxHeight, 2, 2, "FD");
+      doc.setFont("helvetica", "bold");
+      doc.setFontSize(6.5);
+      doc.setTextColor(160, 62, 73);
+      doc.text("MOTIVO", left + 6, y + 3);
+      doc.setFont("helvetica", "normal");
+      doc.setFontSize(8);
+      doc.setTextColor(105, 47, 56);
+      doc.text(reasonLines, left + 6, y + 8);
+      y += cancelBoxHeight + 7;
+      if (sale.cancelled_at) {
+        doc.setFont("helvetica", "normal");
+        doc.setFontSize(7);
+        doc.setTextColor(125, 91, 97);
+        doc.text(`Anulada el ${fmtDate(sale.cancelled_at)}`, left, y);
+        y += 7;
+      }
+    }
+
+    if (sale.notes) {
+      if (y > pageHeight - 42) { doc.addPage(); y = 22; }
+      sectionTitle("Observaciones");
+      doc.setFont("helvetica", "normal");
+      doc.setFontSize(7.5);
+      doc.setTextColor(69, 85, 103);
+      const noteLines = doc.splitTextToSize(String(sale.notes), width);
+      doc.text(noteLines, left, y);
+    }
+
+    const totalPages = doc.internal.getNumberOfPages();
+    for (let page = 1; page <= totalPages; page += 1) {
+      doc.setPage(page);
+      doc.setDrawColor(223, 230, 238);
+      doc.setLineWidth(.25);
+      doc.line(left, pageHeight - 17, right, pageHeight - 17);
+      doc.setFont("helvetica", "bold");
+      doc.setFontSize(7);
+      doc.setTextColor(54, 75, 98);
+      doc.text(isCancelled ? "REGISTRO DE VENTA ANULADA · BYTECH" : "GRACIAS POR ELEGIR BYTECH", left, pageHeight - 11);
+      doc.setFont("helvetica", "normal");
+      doc.setFontSize(6.5);
+      doc.setTextColor(122, 139, 158);
+      doc.text("Comprobante comercial interno de Bytech · No es comprobante tributario", pageWidth / 2, pageHeight - 11, { align: "center" });
+      doc.text(`${page} / ${totalPages}`, right, pageHeight - 11, { align: "right" });
+    }
+    return doc;
+  }
+
+  function pdfFilename(sale) {
+    const safe = String(sale.receipt_number || "venta").replace(/[^a-z0-9-]/gi, "-");
+    return `Bytech-${safe}.pdf`;
+  }
+
+  function downloadPdf(sale) {
+    const doc = buildPdf(sale);
+    doc.save(pdfFilename(sale));
+  }
+
+  async function sendReceiptEmail(sale, button = null) {
+    if (!sale.customer_email) throw new Error("Esta venta no tiene correo de cliente registrado.");
+    const doc = buildPdf(sale);
+    const dataUri = doc.output("datauristring");
+    const pdfBase64 = dataUri.slice(dataUri.indexOf(",") + 1);
+    if (!pdfBase64 || pdfBase64.length > 7_000_000) throw new Error("El PDF está vacío o supera el tamaño permitido para el envío.");
+    setBusy(button, true, "Enviando…");
+    try {
+      const { data, error } = await db.functions.invoke("send-receipt", {
+        body: {
+          recipient: sale.customer_email,
+          customerName: sale.customer_name,
+          receiptNumber: sale.receipt_number,
+          filename: pdfFilename(sale),
+          pdfBase64
+        }
+      });
+      if (error) throw error;
+      const deliveryId = data?.id || data?.data?.id || null;
+      const sentAt = new Date().toISOString();
+      sale.email_sent_at = sentAt;
+      sale.email_delivery_id = deliveryId;
+      const { error: updateError } = await db.from("bytech_sales")
+        .update({ email_sent_at: sentAt, email_delivery_id: deliveryId })
+        .eq("id", sale.id);
+      if (updateError) {
+        console.warn("El proveedor aceptó el correo, pero no se pudo actualizar el estado en el historial:", updateError);
+        return { ...(data || {}), trackingWarning: updateError.message || "No se pudo actualizar el registro del correo." };
+      }
+      return data;
+    } finally {
+      setBusy(button, false);
+    }
+  }
+
+  function setInlineCustomerStatus(message, type = "") {
+    const node = $("customerLookupStatus");
+    node.textContent = message;
+    node.className = `sales-customer-lookup-status${type ? ` ${type}` : ""}`;
+  }
+
+  function clearSaleCustomer() {
+    selectedCustomer = null;
+    $("customerRecordId").value = "";
+    $("customerRecordSelect").value = "";
+    $("customerId").value = "";
+    $("customerIdentification").value = "";
+    $("customerName").value = "";
+    $("customerPhone").value = "";
+    $("customerEmail").value = "";
+    $("customerAddress").value = "";
+    $("customerSearchPanel").classList.remove("hidden");
+    $("customerSelectedCard").classList.add("hidden");
+    $("customerSearchResults").innerHTML = "";
+    $("customerSearchResults").classList.add("hidden");
+    $("goToCustomersBtn").classList.add("hidden");
+    setInlineCustomerStatus("No se seleccionó un cliente. Podés continuar como venta ocasional.");
+    updateSummaryFields();
+  }
+
+  function renderCustomerMatches(matches) {
+    const host = $("customerSearchResults");
+    if (!matches.length) {
+      host.innerHTML = '<p class="sales-empty-state sales-customer-no-results">No encontramos coincidencias con esos datos.</p>';
+      host.classList.remove("hidden");
+      return;
+    }
+    host.innerHTML = matches.map(customer => {
+      const details = [
+        customer.identification ? `ID ${esc(customer.identification)}` : "Sin identificación",
+        customer.phone ? esc(customer.phone) : "",
+        customer.email ? esc(customer.email) : ""
+      ].filter(Boolean).join(" · ");
+      return `<article class="sales-customer-result">
+        <div class="sales-customer-result-copy"><strong>${esc(customer.name)}</strong><small>${details || "Sin datos adicionales"}</small>${customer.address ? `<small>${esc(customer.address)}</small>` : ""}</div>
+        <button type="button" data-pick-customer="${esc(customer.id)}">Seleccionar</button>
+      </article>`;
+    }).join("");
+    host.classList.remove("hidden");
+  }
+
+  function fillSaleCustomer(customer) {
+    selectedCustomer = customer || null;
+    $("customerRecordId").value = customer?.id || "";
+    $("customerRecordSelect").value = customer?.id || "";
+    $("customerIdentification").value = customer?.identification || "";
+    $("customerName").value = customer?.name || "";
+    $("customerPhone").value = customer?.phone || "";
+    $("customerEmail").value = customer?.email || "";
+    $("customerAddress").value = customer?.address || "";
+    $("customerId").value = "";
+    $("customerSearchPanel").classList.add("hidden");
+    $("customerSearchResults").classList.add("hidden");
+    $("customerSearchResults").innerHTML = "";
+    $("goToCustomersBtn").classList.add("hidden");
+    $("customerSelectedCard").classList.remove("hidden");
+    $("selectedCustomerName").textContent = customer?.name || "—";
+    $("selectedCustomerIdentification").textContent = customer?.identification ? `Identificación: ${customer.identification}` : "Sin identificación";
+    $("selectedCustomerContact").textContent = [customer?.phone, customer?.email].filter(Boolean).join(" · ") || "Sin teléfono ni correo";
+    $("selectedCustomerAddress").textContent = customer?.address || "Sin dirección registrada";
+    setInlineCustomerStatus("Cliente vinculado a esta venta.", "success");
+    updateSummaryFields();
+  }
+
+  async function lookupSaleCustomer() {
+    const lookup = $("customerId").value.trim();
+    const normalized = normalizeIdentification(lookup);
+    const term = lookup.toLocaleLowerCase("es");
+    const token = ++customerLookupToken;
+    if (lookup.length < 2 && normalized.length < 2) {
+      setInlineCustomerStatus("Escribí al menos 2 caracteres para buscar.");
+      $("customerSearchResults").classList.add("hidden");
+      return null;
+    }
+    const button = $("customerLookupBtn");
+    setBusy(button, true, "Buscando…");
+    $("goToCustomersBtn").classList.add("hidden");
+    $("customerSearchResults").classList.add("hidden");
+    setInlineCustomerStatus("Buscando coincidencias en el directorio…");
+    try {
+      const localMatches = customersCache.filter(customer => customer.is_active !== false && (
+        String(customer.name || "").toLocaleLowerCase("es").includes(term) ||
+        String(customer.identification || "").toLocaleLowerCase("es").includes(term) ||
+        String(customer.phone || "").toLocaleLowerCase("es").includes(term) ||
+        String(customer.email || "").toLocaleLowerCase("es").includes(term) ||
+        (normalized && String(customer.identification_normalized || normalizeIdentification(customer.identification)).includes(normalized))
+      ));
+
+      const safeTerm = lookup.replace(/[%,_]/g, " ").trim();
+      const customerFields = "id,identification,identification_normalized,name,phone,email,address,notes,is_active,created_at,updated_at";
+      const queries = [];
+      if (normalized.length >= 2) {
+        queries.push(db.from("bytech_customers").select(customerFields).eq("is_active", true).ilike("identification_normalized", `%${normalized}%`).limit(12));
+      }
+      if (safeTerm.length >= 2) {
+        queries.push(db.from("bytech_customers").select(customerFields).eq("is_active", true).ilike("name", `%${safeTerm}%`).limit(12));
+        queries.push(db.from("bytech_customers").select(customerFields).eq("is_active", true).ilike("identification", `%${safeTerm}%`).limit(12));
+        queries.push(db.from("bytech_customers").select(customerFields).eq("is_active", true).ilike("phone", `%${safeTerm}%`).limit(12));
+      }
+      const remoteResults = await Promise.all(queries);
+      if (token !== customerLookupToken) return null;
+      const merged = new Map(localMatches.map(customer => [customer.id, customer]));
+      for (const result of remoteResults) {
+        if (result.error) throw result.error;
+        for (const customer of result.data || []) merged.set(customer.id, customer);
+      }
+      const matches = [...merged.values()].filter(customer => customer.is_active !== false);
+      const exactId = normalized.length >= 3 ? matches.find(customer => customer.identification_normalized === normalized) : null;
+      matches.sort((a, b) => {
+        if (exactId && a.id === exactId.id) return -1;
+        if (exactId && b.id === exactId.id) return 1;
+        return String(a.name || "").localeCompare(String(b.name || ""), "es");
+      });
+      const knownIds = new Set(customersCache.map(item => item.id));
+      customersCache = [...customersCache, ...matches.filter(item => !knownIds.has(item.id))];
+      renderCustomerMatches(matches.slice(0, 12));
+      if (!matches.length) {
+        setInlineCustomerStatus("No hay clientes coincidentes. Podés registrarlo desde el panel Clientes.");
+        $("goToCustomersBtn").classList.remove("hidden");
+      } else {
+        setInlineCustomerStatus(`${matches.length} ${matches.length === 1 ? "coincidencia" : "coincidencias"}. Seleccioná la ficha correcta para vincularla.`, "success");
+      }
+      return matches;
+    } catch (error) {
+      if (token === customerLookupToken) setInlineCustomerStatus(error.message || "No se pudo consultar el cliente.", "error");
+      throw error;
+    } finally {
+      if (token === customerLookupToken) setBusy(button, false);
+    }
+  }
+
+  async function saveCustomerRecord(customer, customerId = "") {
+    const name = String(customer.name || "").trim();
+    if (!name) throw new Error("El nombre del cliente es obligatorio para guardar su ficha.");
+    const payload = {
+      identification: String(customer.identification || "").trim(),
+      name,
+      phone: String(customer.phone || "").trim(),
+      email: String(customer.email || "").trim(),
+      address: String(customer.address || "").trim(),
+      notes: String(customer.notes || "").trim(),
+      is_active: customer.is_active !== false,
+      updated_by: currentUser.id
+    };
+    if (customerId) {
+      const { data, error } = await db.from("bytech_customers").update(payload).eq("id", customerId)
+        .select("id,identification,identification_normalized,name,phone,email,address,notes,is_active,created_at,updated_at").single();
+      if (error) throw error;
+      return data;
+    }
+    payload.created_by = currentUser.id;
+    const { data, error } = await db.from("bytech_customers").insert(payload)
+      .select("id,identification,identification_normalized,name,phone,email,address,notes,is_active,created_at,updated_at").single();
+    if (error) {
+      if (error.code === "23505") throw new Error("Ya existe un cliente con esa identificación. Buscalo para modificar su ficha.");
+      throw error;
+    }
+    return data;
+  }
+
+  async function loadCustomers() {
+    const { data, error } = await db.from("bytech_customers")
+      .select("id,identification,identification_normalized,name,phone,email,address,notes,is_active,created_at,updated_at")
+      .order("name", { ascending: true }).limit(2000);
+    if (error) throw error;
+    customersCache = data || [];
+    $("customersCountBadge").textContent = String(customersCache.length);
+    renderCustomers();
+    const selectedId = selectedCustomer?.id || $("customerRecordId").value || "";
+    $("customerRecordSelect").innerHTML = '<option value="">Sin cliente registrado / consumidor ocasional</option>' + customersCache
+      .filter(customer => customer.is_active !== false)
+      .map(customer => `<option value="${esc(customer.id)}">${esc(customer.name)}${customer.identification ? ` · ${esc(customer.identification)}` : ""}</option>`).join("");
+    $("customerRecordSelect").value = selectedId;
+  }
+
+  function renderCustomers() {
+    const query = $("customersSearch").value.trim().toLocaleLowerCase("es");
+    const active = customersCache.filter(customer => customer.is_active !== false);
+    const filtered = active.filter(customer => [customer.name, customer.identification, customer.phone, customer.email, customer.address]
+      .join(" ").toLocaleLowerCase("es").includes(query));
+    $("customersListSummary").textContent = `${active.length} ${active.length === 1 ? "cliente activo" : "clientes activos"}${query ? ` · ${filtered.length} coincidencias` : ""}`;
+    if (!filtered.length) {
+      $("customersList").innerHTML = '<p class="sales-empty-state">No hay clientes que coincidan con la búsqueda.</p>';
+      return;
+    }
+    $("customersList").innerHTML = filtered.map(customer => `
+      <article class="sales-customer-row">
+        <div><strong>${esc(customer.name)}</strong><small>${customer.identification ? `ID: ${esc(customer.identification)} · ` : "Sin identificación · "}${esc(customer.phone || "Sin teléfono")}${customer.email ? ` · ${esc(customer.email)}` : ""}</small></div>
+        <button type="button" data-edit-customer="${esc(customer.id)}">Editar</button>
+      </article>`).join("");
+  }
+
+  function resetCustomerForm() {
+    $("customerForm").reset();
+    $("editCustomerId").value = "";
+    $("customerEditorTitle").textContent = "Registrar cliente";
+    $("saveCustomerBtn").textContent = "Guardar cliente";
+  }
+
+  function editCustomer(customerId) {
+    const customer = customersCache.find(item => item.id === customerId);
+    if (!customer) return;
+    $("editCustomerId").value = customer.id;
+    $("clientIdentification").value = customer.identification || "";
+    $("clientName").value = customer.name || "";
+    $("clientPhone").value = customer.phone || "";
+    $("clientEmail").value = customer.email || "";
+    $("clientAddress").value = customer.address || "";
+    $("clientNotes").value = customer.notes || "";
+    $("customerEditorTitle").textContent = "Editar cliente";
+    $("saveCustomerBtn").textContent = "Guardar cambios";
+    $("clientName").focus();
+  }
+
+  async function submitCustomerForm(event) {
+    event.preventDefault();
+    const button = $("saveCustomerBtn");
+    setBusy(button, true, "Guardando…");
+    const customerId = $("editCustomerId").value.trim();
+    try {
+      const saved = await saveCustomerRecord({
+        identification: $("clientIdentification").value,
+        name: $("clientName").value,
+        phone: $("clientPhone").value,
+        email: $("clientEmail").value,
+        address: $("clientAddress").value,
+        notes: $("clientNotes").value,
+        is_active: true
+      }, customerId);
+      await loadCustomers();
+      resetCustomerForm();
+      setStatus(customerId ? "Cliente actualizado correctamente." : "Cliente registrado correctamente.", "success");
+      if (selectedCustomer?.id === saved.id) fillSaleCustomer(saved);
+    } catch (error) {
+      setStatus(error.message || "No se pudo guardar el cliente.", "error");
+    } finally {
+      setBusy(button, false);
+    }
+  }
+
+  async function loadReportSales() {
+    const from = $("reportFrom").value;
+    const to = $("reportTo").value;
+    if (from && to && from > to) throw new Error("La fecha inicial no puede ser posterior a la fecha final.");
+    const list = $("salesReportList");
+    list.innerHTML = '<p class="sales-empty-state">Consultando ventas guardadas…</p>';
+    let query = db.from("bytech_sales")
+      .select("id,customer_id,receipt_number,created_at,customer_name,customer_identification,customer_email,customer_phone,customer_address,seller_name,seller_identification,seller_contact,payment_method,notes,subtotal,subtotal_after_product_discount,product_discount_total,sale_discount_total,shipping_included,shipping_cost,total,email_sent_at,email_delivery_id,sale_status,cancelled_at,cancelled_by,cancellation_reason,bytech_sale_items(id,product_id,product_code,product_name,product_brand,quantity,unit_price,unit_regular_price,product_discount_total,line_total)")
+      .order("created_at", { ascending: false }).limit(1000);
+    if (from) query = query.gte("created_at", `${from}T00:00:00-06:00`);
+    if (to) {
+      const [year, month, day] = to.split("-").map(Number);
+      const toExclusive = new Date(Date.UTC(year, month - 1, day + 1, 6, 0, 0));
+      query = query.lt("created_at", toExclusive.toISOString());
+    }
+    const { data, error } = await query;
+    if (error) throw error;
+    reportSalesAll = data || [];
+    reportTruncated = reportSalesAll.length === 1000;
+    $("reportPeriodLabel").textContent = from && to ? `${from} al ${to}` : from ? `Desde ${from}` : to ? `Hasta ${to}` : "Todos los registros recientes";
+    $("reportCountBadge").textContent = String(reportSalesAll.length);
+    renderReport();
+  }
+
+  // Compatibilidad con botones/atajos de versiones anteriores del panel.
+  // La implementación oficial se mantiene dentro de este módulo.
+  window.reportSales = (...args) => loadReportSales(...args);
+  window.loadBytechSalesReport = window.reportSales;
+  if (typeof window.reportSales === "function") { window.reportSalesReady = true; }
+
+  function breakdownMarkup(entries, total, formatter = value => String(value)) {
+    if (!entries.length) return '<span class="sales-breakdown-empty">No hay datos para este período.</span>';
+    return entries.map(([label, amount]) => {
+      const percentage = total ? Math.max(2, amount / total * 100) : 0;
+      return `<div class="sales-breakdown-row"><span>${esc(label)}</span><strong>${esc(formatter(amount))}</strong><div class="sales-breakdown-bar"><i style="width:${percentage.toFixed(1)}%"></i></div></div>`;
+    }).join("");
+  }
+
+  function renderReport() {
+    const query = $("reportSearch").value.trim().toLocaleLowerCase("es");
+    const statusFilter = $("reportStatusFilter").value;
+    const filtered = reportSalesAll.filter(sale => {
+      const status = sale.sale_status || "completed";
+      if (statusFilter !== "all" && status !== statusFilter) return false;
+      const itemsText = (sale.bytech_sale_items || []).map(item => `${item.product_name} ${item.product_code || ""}`).join(" ");
+      const haystack = [sale.receipt_number, sale.customer_name, sale.customer_identification, sale.customer_email, sale.customer_phone, sale.cancellation_reason, itemsText].join(" ").toLocaleLowerCase("es");
+      return !query || haystack.includes(query);
+    });
+    const activeSales = reportSalesAll.filter(sale => (sale.sale_status || "completed") === "completed");
+    const cancelledSales = reportSalesAll.filter(sale => sale.sale_status === "cancelled");
+    const netRevenue = activeSales.reduce((sum, sale) => sum + Number(sale.total || 0), 0);
+    const grossSales = activeSales.reduce((sum, sale) => sum + Number(sale.subtotal ?? sale.total ?? 0), 0);
+    const productDiscounts = activeSales.reduce((sum, sale) => sum + Number(sale.product_discount_total || 0), 0);
+    const extraDiscounts = activeSales.reduce((sum, sale) => sum + Number(sale.sale_discount_total || 0), 0);
+    const allDiscounts = productDiscounts + extraDiscounts;
+    const shippingRevenue = activeSales.reduce((sum, sale) => sum + (sale.shipping_included ? Number(sale.shipping_cost || 0) : 0), 0);
+    const units = activeSales.reduce((sum, sale) => sum + (sale.bytech_sale_items || []).reduce((n, item) => n + Number(item.quantity || 0), 0), 0);
+    $("kpiSalesCount").textContent = String(activeSales.length);
+    $("kpiSalesTotal").textContent = fmtMoney(netRevenue);
+    $("kpiGrossTotal").textContent = fmtMoney(grossSales);
+    $("kpiDiscounts").textContent = fmtMoney(allDiscounts);
+    $("kpiShippingTotal").textContent = fmtMoney(shippingRevenue);
+    $("kpiAverage").textContent = fmtMoney(activeSales.length ? netRevenue / activeSales.length : 0);
+    $("kpiUnits").textContent = String(units);
+    $("kpiCancelledCount").textContent = String(cancelledSales.length);
+    $("kpiCancelledTotal").textContent = fmtMoney(cancelledSales.reduce((sum, sale) => sum + Number(sale.total || 0), 0));
+
+    const paymentAmounts = new Map();
+    activeSales.forEach(sale => {
+      const payment = sale.payment_method || "No especificado";
+      paymentAmounts.set(payment, (paymentAmounts.get(payment) || 0) + Number(sale.total || 0));
+    });
+    const paymentEntries = [...paymentAmounts.entries()].sort((a, b) => b[1] - a[1]);
+    $("documentBreakdown").innerHTML = breakdownMarkup([["Ventas completadas", activeSales.length], ["Ventas anuladas", cancelledSales.length]], reportSalesAll.length || 1);
+    $("paymentBreakdown").innerHTML = breakdownMarkup(paymentEntries, netRevenue, fmtMoney);
+    const discountEntries = [["Descuentos de productos", productDiscounts], ["Descuentos adicionales", extraDiscounts]].filter(([, value]) => value > 0.009);
+    $("discountBreakdown").innerHTML = breakdownMarkup(discountEntries, allDiscounts, fmtMoney);
+
+    const customerPurchases = new Map();
+    const productSales = new Map();
+    activeSales.forEach(sale => {
+      const normalizedId = normalizeIdentification(sale.customer_identification);
+      const nameKey = String(sale.customer_name || "").trim().toLocaleLowerCase("es");
+      const hasCustomerIdentity = Boolean(sale.customer_id || normalizedId || (nameKey && nameKey !== "consumidor final"));
+      if (hasCustomerIdentity) {
+        const customerKey = sale.customer_id || (normalizedId ? `id:${normalizedId}` : `name:${nameKey}`);
+        customerPurchases.set(customerKey, (customerPurchases.get(customerKey) || 0) + 1);
+      }
+      (sale.bytech_sale_items || []).forEach(item => {
+        const productKey = item.product_id || `${item.product_code || ""}:${item.product_name || "Producto"}`;
+        const entry = productSales.get(productKey) || { name: item.product_name || "Producto", code: item.product_code || "", units: 0, revenue: 0 };
+        entry.units += Number(item.quantity || 0);
+        entry.revenue += Number(item.line_total || 0);
+        productSales.set(productKey, entry);
+      });
+    });
+    const uniqueCustomers = customerPurchases.size;
+    const repeatCustomers = [...customerPurchases.values()].filter(count => count > 1).length;
+    $("customerBreakdown").innerHTML = breakdownMarkup([["Clientes identificados / registrados", uniqueCustomers], ["Clientes con compras recurrentes", repeatCustomers]], uniqueCustomers || 1);
+    const topProducts = [...productSales.values()].sort((a, b) => b.units - a.units || b.revenue - a.revenue).slice(0, 5);
+    if (!topProducts.length) {
+      $("topProductsBreakdown").innerHTML = '<span class="sales-breakdown-empty">No hay productos vendidos en este período.</span>';
+    } else {
+      const maxUnits = Math.max(...topProducts.map(item => item.units), 1);
+      $("topProductsBreakdown").innerHTML = topProducts.map(item => `
+        <div class="sales-breakdown-row sales-top-product-row">
+          <span>${esc(item.name)}${item.code ? ` · ${esc(item.code)}` : ""}</span>
+          <strong>${item.units} u. · ${esc(fmtMoney(item.revenue))}</strong>
+          <div class="sales-breakdown-bar"><i style="width:${Math.max(2, item.units / maxUnits * 100).toFixed(1)}%"></i></div>
+        </div>`).join("");
+    }
+
+    if (!filtered.length) {
+      $("salesReportList").innerHTML = '<p class="sales-empty-state">No hay ventas que coincidan con la búsqueda.</p>';
+    } else {
+      $("salesReportList").innerHTML = filtered.map(sale => {
+        const itemUnits = (sale.bytech_sale_items || []).reduce((sum, item) => sum + Number(item.quantity || 0), 0);
+        const isCancelled = sale.sale_status === "cancelled";
+        const emailTag = sale.email_sent_at ? "Correo enviado" : (sale.customer_email ? "Correo pendiente" : "Sin correo");
+        const emailButton = !isCancelled && sale.customer_email ? `<button type="button" data-report-action="email" data-sale-id="${esc(sale.id)}">${sale.email_sent_at ? "Reenviar correo" : "Enviar correo"}</button>` : "";
+        const cancelButton = !isCancelled ? `<button class="sales-cancel-button" type="button" data-report-action="cancel" data-sale-id="${esc(sale.id)}">Anular venta</button>` : "";
+        const statusTag = isCancelled ? '<span class="sales-status-tag cancelled">Anulada</span>' : '<span class="sales-status-tag completed">Completada</span>';
+        const cancellationInfo = isCancelled ? `<small class="sales-cancellation-detail">Anulada ${sale.cancelled_at ? `el ${esc(fmtDate(sale.cancelled_at))}` : ""} · Motivo: ${esc(sale.cancellation_reason || "No indicado")}</small>` : "";
+        const discounts = Number(sale.product_discount_total || 0) + Number(sale.sale_discount_total || 0);
+        const discountInfo = discounts > 0.009 ? `<small class="sales-report-discount">Descuentos: ${esc(fmtMoney(discounts))}</small>` : "";
+        const shippingInfo = sale.shipping_included ? `<small class="sales-report-shipping">Envío incluido · ${sale.shipping_cost > 0 ? esc(fmtMoney(sale.shipping_cost)) : "Gratis"}</small>` : "";
+        return `<article class="sales-report-card ${isCancelled ? "is-cancelled" : ""}">
+          <div class="sales-report-main">
+            <div class="sales-report-title"><strong>${esc(sale.receipt_number)}</strong><span class="sales-doc-tag">Recibo comercial</span>${statusTag}</div>
+            <small>${esc(fmtDate(sale.created_at))} · ${esc(sale.customer_name || "Consumidor final")}${sale.customer_identification ? ` · ID ${esc(sale.customer_identification)}` : ""}</small>
+            <small>${itemUnits} ${itemUnits === 1 ? "unidad" : "unidades"} · ${esc(sale.payment_method || "No especificado")} · ${esc(emailTag)}</small>
+            ${discountInfo}
+            ${shippingInfo}
+            ${cancellationInfo}
+            <strong class="sales-report-total">${esc(fmtMoney(sale.total))}</strong>
+          </div>
+          <div class="sales-report-actions"><button type="button" data-report-action="pdf" data-sale-id="${esc(sale.id)}">${isCancelled ? "Descargar PDF anulado" : "Descargar PDF"}</button>${emailButton}${cancelButton}</div>
+        </article>`;
+      }).join("");
+    }
+    $("reportLimitNote").textContent = reportTruncated ? "Se muestran las 1.000 ventas más recientes del período. Reducí el rango de fechas para consultar un período más específico." : `${reportSalesAll.length} ${reportSalesAll.length === 1 ? "registro" : "registros"} en el historial · ${activeSales.length} completadas · ${cancelledSales.length} anuladas.`;
+  }
+
+  async function handleReportAction(event) {
+    const button = event.target.closest("button[data-report-action]");
+    if (!button) return;
+    const sale = reportSalesAll.find(item => item.id === button.dataset.saleId);
+    if (!sale) return;
+
+    if (button.dataset.reportAction === "cancel") {
+      if (sale.sale_status === "cancelled") return setStatus("Esta venta ya está anulada.", "error");
+      const reason = window.prompt(`Indicá el motivo para anular ${sale.receipt_number}:`);
+      if (reason === null) return;
+      const cleanReason = reason.trim();
+      if (cleanReason.length < 4) return setStatus("Escribí un motivo de al menos 4 caracteres.", "error");
+      if (!window.confirm(`¿Confirmás la anulación de ${sale.receipt_number}?
+
+Se devolverán las unidades al inventario y la operación quedará en el historial como ANULADA.`)) return;
+      setBusy(button, true, "Anulando…");
+      try {
+        const { data, error } = await db.rpc("cancel_bytech_sale", { p_sale_id: sale.id, p_reason: cleanReason });
+        if (error) throw error;
+        await Promise.all([loadProducts(), loadReportSales()]);
+        setStatus(`Venta ${sale.receipt_number} anulada. El inventario fue restaurado.`, "success");
+      } catch (error) {
+        console.error("No se pudo anular la venta:", error);
+        setStatus(error.message || "No se pudo anular la venta.", "error");
+      } finally {
+        setBusy(button, false);
+      }
+      return;
+    }
+
+    if (button.dataset.reportAction === "pdf") {
+      try { downloadPdf(sale); setStatus(`PDF ${sale.receipt_number} generado.`, "success"); }
+      catch (error) { setStatus(error.message || "No se pudo generar el PDF.", "error"); }
+      return;
+    }
+    if (button.dataset.reportAction === "email") {
+      try {
+        await sendReceiptEmail(sale, button);
+        setStatus(`Comprobante enviado a ${sale.customer_email}.`, "success");
+        renderReport();
+      } catch (error) {
+        console.error(error);
+        setStatus(`No se pudo enviar el correo: ${error.message || error}`, "error");
+      }
+    }
+  }
+
+
+  async function saveSale(event) {
+    event.preventDefault();
+    if (!selectedItems.length) return setStatus("Agregá al menos un producto a la venta.", "error");
+    let customerName = $("customerName").value.trim() || "Consumidor final";
+    const totals = saleTotals();
+    const discountEnabled = Boolean($("saleDiscountEnabled").checked);
+    const discountMode = discountEnabled ? $("saleDiscountType").value : "amount";
+    const discountValue = discountEnabled ? Math.max(0, Number($("saleDiscountValue").value) || 0) : 0;
+    if (discountMode === "percent" && discountValue > 100) return setStatus("El descuento porcentual no puede superar el 100 %.", "error");
+    if (discountMode === "amount" && discountValue > totals.netBeforeExtra + 0.009) return setStatus("El descuento adicional no puede superar el subtotal de la venta.", "error");
+    if (totals.extraDiscount < 0 || totals.total < 0) return setStatus("El descuento no es válido.", "error");
+    const shippingValue = $("shippingIncluded").checked ? Number($("shippingCost").value || 0) : 0;
+    if (!Number.isFinite(shippingValue) || shippingValue < 0 || shippingValue > 99999999) return setStatus("El precio del envío debe ser un monto entre ₡0 y ₡99.999.999.", "error");
+
+    const documentType = "receipt";
+    const invoiceStatus = "not_applicable";
+    const invoiceNumber = "";
+    const invoiceKey = "";
+    const saveButton = $("saveSaleBtn");
+    setBusy(saveButton, true, "Registrando venta…");
+    setStatus("Validando datos del cliente, descuentos e inventario en Supabase…");
+
+    let saleWasSaved = false;
+    try {
+      const customerId = selectedCustomer?.id || null;
+      customerName = selectedCustomer?.name || "Consumidor final";
+
+      const payload = {
+        p_customer_id: customerId,
+        p_customer_name: customerName,
+        p_customer_identification: $("customerIdentification").value.trim(),
+        p_customer_email: $("customerEmail").value.trim(),
+        p_customer_phone: $("customerPhone").value.trim(),
+        p_customer_address: $("customerAddress").value.trim(),
+        p_seller_name: $("sellerName").value.trim(),
+        p_seller_identification: $("sellerId").value.trim(),
+        p_seller_contact: $("sellerContact").value.trim(),
+        p_payment_method: $("paymentMethod").value,
+        p_notes: $("saleNotes").value.trim(),
+        p_items: selectedItems.map(item => ({ product_id: item.product.id, quantity: item.quantity })),
+        p_sale_discount_type: discountMode,
+        p_sale_discount_value: Number(discountValue.toFixed(2)),
+        p_shipping_included: totals.shippingIncluded,
+        p_shipping_cost: Number(totals.shippingCost.toFixed(2)),
+        p_document_type: documentType,
+        p_electronic_invoice_status: invoiceStatus,
+        p_electronic_invoice_number: invoiceNumber,
+        p_electronic_invoice_key: invoiceKey,
+        p_electronic_invoice_provider: "",
+        p_electronic_invoice_url: ""
+      };
+
+      const { data, error } = await db.rpc("create_bytech_sale", payload);
+      if (error) throw error;
+      const result = Array.isArray(data) ? data[0] : data;
+      if (!result?.sale_id || !result?.receipt_number) throw new Error("Supabase no devolvió el consecutivo de la venta.");
+      saleWasSaved = true;
+
+      const now = new Date().toISOString();
+      const sale = {
+        id: result.sale_id,
+        customer_id: customerId,
+        receipt_number: result.receipt_number,
+        created_at: now,
+        customer_name: customerName,
+        customer_identification: payload.p_customer_identification,
+        customer_email: payload.p_customer_email,
+        customer_phone: payload.p_customer_phone,
+        customer_address: payload.p_customer_address,
+        seller_name: payload.p_seller_name,
+        seller_identification: payload.p_seller_identification,
+        seller_contact: payload.p_seller_contact,
+        payment_method: payload.p_payment_method,
+        notes: payload.p_notes,
+        subtotal: Number(result.subtotal || totals.gross),
+        subtotal_after_product_discount: Number(result.subtotal_after_product_discount ?? totals.netBeforeExtra),
+        product_discount_total: Number(result.product_discount_total ?? totals.productDiscount),
+        sale_discount_total: Number(result.sale_discount_total ?? totals.extraDiscount),
+        shipping_included: Boolean(result.shipping_included ?? totals.shippingIncluded),
+        shipping_cost: Number(result.shipping_cost ?? totals.shippingCost),
+        total: Number(result.total ?? totals.total),
+        sale_status: "completed",
+        cancelled_at: null,
+        cancelled_by: null,
+        cancellation_reason: "",
+        document_type: documentType,
+        electronic_invoice_status: invoiceStatus,
+        electronic_invoice_number: invoiceNumber,
+        electronic_invoice_key: invoiceKey,
+        electronic_invoice_provider: payload.p_electronic_invoice_provider,
+        electronic_invoice_url: payload.p_electronic_invoice_url,
+        items: selectedItems.map(item => {
+          const regular = regularPrice(item.product);
+          const current = effectivePrice(item.product);
+          return {
+            product_code: item.product.slug,
+            product_name: item.product.title,
+            product_brand: item.product.brand,
+            quantity: item.quantity,
+            unit_regular_price: regular,
+            unit_price: current,
+            product_discount_total: Math.max(0, regular - current) * item.quantity,
+            line_total: current * item.quantity
+          };
+        })
+      };
+      try {
+        const { data: fullSale, error: fetchError } = await db.from("bytech_sales")
+          .select("id,customer_id,receipt_number,created_at,customer_name,customer_identification,customer_email,customer_phone,customer_address,seller_name,seller_identification,seller_contact,payment_method,notes,subtotal,subtotal_after_product_discount,product_discount_total,sale_discount_total,shipping_included,shipping_cost,total,email_sent_at,email_delivery_id,sale_status,cancelled_at,cancelled_by,cancellation_reason,bytech_sale_items(id,product_id,product_code,product_name,product_brand,quantity,unit_price,unit_regular_price,product_discount_total,line_total)")
+          .eq("id", result.sale_id).single();
+        if (fetchError) throw fetchError;
+        Object.assign(sale, fullSale);
+        sale.items = fullSale.bytech_sale_items || [];
+      } catch (fetchError) {
+        console.warn("No se pudo recuperar la venta completa; consultando las líneas guardadas:", fetchError);
+        try {
+          const { data: savedItems, error: itemsError } = await db.from("bytech_sale_items")
+            .select("id,product_id,product_code,product_name,product_brand,quantity,unit_price,unit_regular_price,product_discount_total,line_total")
+            .eq("sale_id", result.sale_id).order("created_at", { ascending: true });
+          if (itemsError) throw itemsError;
+          if (Array.isArray(savedItems) && savedItems.length) sale.items = savedItems;
+        } catch (itemsError) {
+          console.warn("No se pudieron recuperar las líneas persistidas; el PDF usará el respaldo local:", itemsError);
+        }
+      }
+
+      let finalMessage = `Venta ${sale.receipt_number} registrada y existencias actualizadas.`;
+      let operationWarning = false;
+      try {
+        downloadPdf(sale);
+        finalMessage += " PDF generado.";
+      } catch (pdfError) {
+        console.error(pdfError);
+        operationWarning = true;
+        finalMessage += ` No se pudo generar el PDF: ${pdfError.message || pdfError}`;
+      }
+
+      if (sale.customer_email) {
+        try {
+          const emailResult = await sendReceiptEmail(sale);
+          finalMessage += ` Comprobante enviado a ${sale.customer_email}.`;
+          if (emailResult?.trackingWarning) {
+            operationWarning = true;
+            finalMessage += " El proveedor aceptó el correo, pero no se pudo actualizar su estado en el historial.";
+          }
+        } catch (emailError) {
+          console.warn("La venta se guardó pero no fue posible enviar el correo:", emailError);
+          operationWarning = true;
+          finalMessage += ` La venta quedó guardada, pero el correo no se envió: ${emailError.message || emailError}`;
+        }
+      } else {
+        finalMessage += " No se indicó correo para el cliente.";
+      }
+
+      selectedItems = [];
+      $("saleForm").reset();
+      selectedCustomer = null;
+      clearSaleCustomer();
+      $("saleDiscountValue").value = "0";
+      $("shippingIncluded").checked = false;
+      $("shippingCost").value = "0";
+      $("productSearchQty").value = "1";
+      renderCart();
+      updateSummaryFields();
+      await loadProducts();
+      await Promise.all([loadReportSales(), loadCustomers()]);
+      setStatus(finalMessage, operationWarning ? "error" : "success");
+    } catch (error) {
+      console.error(error);
+      if (saleWasSaved) {
+        setStatus(`La venta se registró, pero ocurrió un problema al completar la pantalla: ${error.message || error}. Revisá Reportes antes de volver a registrarla.`, "error");
+      } else {
+        setStatus(error.message || "No se pudo registrar la venta.", "error");
+      }
+    } finally {
+      setBusy(saveButton, false);
+    }
+  }
+
+  function exportReportCsv() {
+    const headers = ["Consecutivo", "Fecha", "Estado", "Cliente", "ID", "Correo", "Teléfono", "Método de pago", "Subtotal regular CRC", "Descuento productos CRC", "Descuento adicional CRC", "Envío incluido", "Costo de envío CRC", "Total neto CRC", "Motivo de anulación", "Fecha de anulación"];
+    const rows = reportSalesAll.map(sale => [
+      sale.receipt_number, sale.created_at, sale.sale_status === "cancelled" ? "Anulada" : "Completada",
+      sale.customer_name, sale.customer_identification, sale.customer_email, sale.customer_phone,
+      sale.payment_method, sale.subtotal, sale.product_discount_total, sale.sale_discount_total,
+      sale.shipping_included ? "Sí" : "No", sale.shipping_included ? sale.shipping_cost : 0,
+      sale.total, sale.cancellation_reason || "", sale.cancelled_at || ""
+    ]);
+    const csvCell = value => `"${String(value ?? "").replace(/"/g, '""')}"`;
+    const csv = "\uFEFF" + [headers, ...rows].map(row => row.map(csvCell).join(",")).join("\r\n");
+    const blob = new Blob([csv], { type: "text/csv;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `Bytech-reporte-ventas-${$("reportFrom").value || "inicio"}-${$("reportTo").value || "actual"}.csv`;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    URL.revokeObjectURL(url);
+    setStatus("Reporte CSV descargado.", "success");
+  }
+
+  function setDefaultReportDates() {
+    const now = new Date();
+    const dateParts = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Costa_Rica", year: "numeric", month: "2-digit", day: "2-digit" }).formatToParts(now);
+    const part = type => dateParts.find(item => item.type === type)?.value || "00";
+    const today = `${part("year")}-${part("month")}-${part("day")}`;
+    const firstDay = `${today.slice(0, 8)}01`;
+    $("reportFrom").value = firstDay;
+    $("reportTo").value = today;
+    $("todayLabel").textContent = dateOnly.format(now);
+  }
+
+  async function switchTab(tab) {
+    const isReports = tab === "reportes";
+    const isCustomers = tab === "clientes";
+    document.querySelectorAll(".sales-tab").forEach(button => button.classList.toggle("is-active", button.dataset.tab === tab));
+    $("facturarPanel").classList.toggle("is-active", !isReports && !isCustomers);
+    $("reportesPanel").classList.toggle("is-active", isReports);
+    $("clientesPanel").classList.toggle("is-active", isCustomers);
+    if (isReports && !reportSalesAll.length) {
+      try { await loadReportSales(); }
+      catch (error) { setStatus(error.message || "No se pudo cargar el reporte.", "error"); }
+    }
+    if (isCustomers) {
+      try { await loadCustomers(); }
+      catch (error) { setStatus(error.message || "No se pudo cargar el directorio de clientes.", "error"); }
+    }
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }
+
+  async function initialize() {
+    try {
+      await ensureAdmin();
+      setConnection("Conectado a Supabase");
+      setDefaultReportDates();
+      await Promise.all([loadProducts(), loadLogoForPdf(), loadCustomers()]);
+      renderCart();
+      updateSummaryFields();
+      await loadReportSales();
+      setStatus("Catálogo, clientes, ventas e inventario conectados correctamente.", "success");
+    } catch (error) {
+      console.error(error);
+      setConnection("Sin acceso", true);
+      setStatus(error.message || "No se pudo iniciar el módulo. Revisá la conexión y los permisos del usuario.", "error");
+      $("saleForm").querySelectorAll("input,select,textarea,button").forEach(control => control.disabled = true);
+    }
+  }
+
+  document.querySelectorAll(".sales-tab").forEach(button => button.addEventListener("click", () => switchTab(button.dataset.tab)));
+  $("productSearch").addEventListener("input", renderSearchResults);
+  $("productSearchResults").addEventListener("click", event => {
+    const button = event.target.closest("button[data-add-product]");
+    if (button) addProduct(button.dataset.addProduct);
+  });
+  $("saleItemsList").addEventListener("click", handleCartAction);
+  $("saleItemsList").addEventListener("change", handleCartAction);
+  $("saleForm").addEventListener("submit", saveSale);
+  $("clearSaleBtn").addEventListener("click", clearForm);
+  $("customerId").addEventListener("input", () => {
+    customerLookupToken += 1;
+    setBusy($("customerLookupBtn"), false);
+    $("customerSearchResults").classList.add("hidden");
+    $("customerSearchResults").innerHTML = "";
+    $("goToCustomersBtn").classList.add("hidden");
+    const query = $("customerId").value.trim();
+    setInlineCustomerStatus(query.length >= 2 ? "Presioná Seleccionar para consultar las coincidencias." : "Escribí una cédula o nombre, o continuá como venta ocasional.");
+  });
+  $("customerId").addEventListener("keydown", event => {
+    if (event.key === "Enter") {
+      event.preventDefault();
+      lookupSaleCustomer().catch(error => setStatus(error.message, "error"));
+    }
+  });
+  $("customerLookupBtn").addEventListener("click", () => lookupSaleCustomer().catch(error => setStatus(error.message, "error")));
+  $("customerSearchResults").addEventListener("click", event => {
+    const button = event.target.closest("button[data-pick-customer]");
+    if (!button) return;
+    const customer = customersCache.find(item => item.id === button.dataset.pickCustomer);
+    if (customer) fillSaleCustomer(customer);
+  });
+  $("changeCustomerBtn").addEventListener("click", () => {
+    clearSaleCustomer();
+    $("customerId").focus();
+  });
+  $("clearSelectedCustomerBtn").addEventListener("click", clearSaleCustomer);
+  $("clearCustomerBtn").addEventListener("click", clearSaleCustomer);
+  $("goToCustomersBtn").addEventListener("click", () => switchTab("clientes"));
+  $("saleDiscountEnabled").addEventListener("change", renderCart);
+  $("saleDiscountType").addEventListener("change", renderCart);
+  $("saleDiscountValue").addEventListener("input", renderCart);
+  $("shippingIncluded").addEventListener("change", renderCart);
+  $("shippingCost").addEventListener("input", renderCart);
+  $("customersSearch").addEventListener("input", renderCustomers);
+  $("customersList").addEventListener("click", event => {
+    const button = event.target.closest("button[data-edit-customer]");
+    if (button) editCustomer(button.dataset.editCustomer);
+  });
+  $("customerForm").addEventListener("submit", submitCustomerForm);
+  $("newCustomerBtn").addEventListener("click", () => {
+    resetCustomerForm();
+    $("clientName").focus();
+  });
+  $("cancelCustomerEditBtn").addEventListener("click", resetCustomerForm);
+  $("reportSearch").addEventListener("input", renderReport);
+  $("reportStatusFilter").addEventListener("change", renderReport);
+  $("salesReportList").addEventListener("click", handleReportAction);
+  $("applyReportFilters").addEventListener("click", async () => {
+    try { await loadReportSales(); setStatus("Reporte actualizado.", "success"); }
+    catch (error) { setStatus(error.message || "No se pudo aplicar el período.", "error"); }
+  });
+  $("refreshReportsBtn").addEventListener("click", async () => {
+    const button = $("refreshReportsBtn");
+    setBusy(button, true, "Actualizando…");
+    try { await Promise.all([loadProducts(), loadReportSales(), loadCustomers()]); setStatus("Datos actualizados desde Supabase.", "success"); }
+    catch (error) { setStatus(error.message || "No se pudieron actualizar los datos.", "error"); }
+    finally { setBusy(button, false); }
+  });
+  $("exportReportCsv").addEventListener("click", exportReportCsv);
+  window.addEventListener("beforeunload", () => {
+    if (logoPreviewObjectUrl) URL.revokeObjectURL(logoPreviewObjectUrl);
+  });
+
+  initialize();
+})();

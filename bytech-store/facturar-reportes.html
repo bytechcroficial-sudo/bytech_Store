@@ -1,0 +1,254 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#070b14">
+  <title>Facturar y Reportes | Bytech Costa Rica</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/styles.css?v=20261224-facturacion-oficial">
+  <link rel="stylesheet" href="css/sales-module.css?v=20261226-recibo-clientes-v8">
+</head>
+<body class="sales-module-body">
+  <main class="sales-workspace">
+    <header class="sales-topbar">
+      <a class="sales-brand" href="admin.html" aria-label="Volver al panel de administración">
+        <img data-brand-logo class="sales-brand-image hidden" alt="Bytech Costa Rica">
+        <span class="sales-brand-fallback brand-copy"><b>B</b><span>BYTECH<small>COSTA RICA</small></span></span>
+      </a>
+      <div class="sales-top-actions">
+        <span id="connectionPill" class="sales-connection"><i></i> Verificando conexión</span>
+        <a href="admin.html" class="sales-back-link">← Panel admin</a>
+      </div>
+    </header>
+
+    <section class="sales-page-heading">
+      <div>
+        <p class="sales-eyebrow">ADMINISTRACIÓN / CONTROL COMERCIAL</p>
+        <h1>Facturar <span>y Reportes.</span></h1>
+        <p>Registrá las ventas, emití comprobantes comerciales y mantené el control de tus operaciones.</p>
+      </div>
+      <div class="sales-date-chip"><span>BYTECH COSTA RICA</span><strong id="todayLabel">—</strong></div>
+    </section>
+
+    <nav class="sales-tabs" aria-label="Secciones de facturación">
+      <button class="sales-tab is-active" type="button" data-tab="facturar"><span class="sales-tab-icon">＋</span> Facturar</button>
+      <button class="sales-tab" type="button" data-tab="reportes"><span class="sales-tab-icon">▤</span> Reportes <span id="reportCountBadge" class="sales-tab-count">—</span></button>
+      <button class="sales-tab" type="button" data-tab="clientes"><span class="sales-tab-icon">♙</span> Clientes <span id="customersCountBadge" class="sales-tab-count">—</span></button>
+    </nav>
+
+    <details class="sales-logo-settings" id="receiptLogoSettings">
+      <summary><span class="sales-logo-settings-icon">▧</span><span><strong>Logo del comprobante</strong><small>Se utiliza el mismo logo configurado para la página principal.</small></span><em>Ver logo</em></summary>
+      <div class="sales-logo-settings-content">
+        <div class="sales-logo-preview" id="receiptLogoPreviewWrap">
+          <img id="receiptLogoPreview" class="hidden" alt="Logo de Bytech cargado desde Supabase">
+          <span id="receiptLogoPreviewEmpty">BYTECH<br><small>Logo pendiente de cargar</small></span>
+        </div>
+        <div class="sales-logo-upload-fields">
+          <p id="receiptLogoStatus" class="sales-logo-status" role="status" aria-live="polite">El logo se cargará desde la configuración de marca guardada en Supabase.</p>
+          <small>Para cambiarlo, utilizá el botón «Personalizar página principal» del panel de administración.</small>
+        </div>
+      </div>
+    </details>
+
+    <p id="globalStatus" class="sales-global-status" role="status" aria-live="polite"></p>
+
+    <section id="facturarPanel" class="sales-tab-panel is-active" aria-labelledby="facturarTitle">
+      <div class="sales-panel-heading">
+        <div><p class="sales-eyebrow">NUEVA OPERACIÓN</p><h2 id="facturarTitle">Registrar una venta</h2><p>Buscá los artículos del catálogo, agregalos al detalle y completá la información del cliente.</p></div>
+        <span class="sales-secure-chip"><i></i> Registro conectado</span>
+      </div>
+
+      <div class="sales-create-grid">
+        <section class="sales-card sales-form-card">
+          <form id="saleForm" class="sales-form">
+            <section class="sales-form-block">
+              <div class="sales-block-heading"><span class="sales-step">01</span><div><h3>Productos de la venta</h3><p>Buscá por código o nombre del producto.</p></div></div>
+              <div class="sales-product-search-row">
+                <label class="sales-field sales-search-field" for="productSearch"><span>Buscar producto</span><div class="sales-search-wrap"><span aria-hidden="true">⌕</span><input id="productSearch" type="search" autocomplete="off" placeholder="Código, nombre o marca…"><kbd>⌕</kbd></div></label>
+                <label class="sales-field sales-quantity-field" for="productSearchQty"><span>Cantidad</span><input id="productSearchQty" type="number" min="1" step="1" value="1"></label>
+              </div>
+              <div id="productSearchResults" class="sales-search-results" aria-live="polite"><p class="sales-search-hint">Escribí al menos 2 caracteres para buscar en el catálogo.</p></div>
+              <div class="sales-cart-heading"><strong>Detalle agregado</strong><span id="cartItemCount">0 unidades</span></div>
+              <div id="saleItemsList" class="sales-cart-list"><p class="sales-empty-state">Todavía no agregaste productos.</p></div>
+              <div class="sales-shipping-control">
+                <label class="sales-shipping-check" for="shippingIncluded"><input id="shippingIncluded" type="checkbox"><span><strong>Agregar envío</strong><small>El monto se suma después de los descuentos.</small></span></label>
+                <label id="shippingCostWrap" class="sales-shipping-cost hidden"><span>Precio del envío</span><div><b>₡</b><input id="shippingCost" type="number" min="0" max="99999999" step="1" value="0" inputmode="numeric" placeholder="0" aria-label="Precio del envío en colones"></div></label>
+              </div>
+              <div class="sales-discount-adjustment">
+                <label class="sales-discount-toggle" for="saleDiscountEnabled"><input id="saleDiscountEnabled" type="checkbox"><span><strong>Aplicar descuento adicional</strong><small>Opcional · después de las promociones del producto</small></span></label>
+                <div id="saleDiscountFields" class="sales-inline-discount hidden"><select id="saleDiscountType" aria-label="Tipo de descuento"><option value="amount">₡ Monto</option><option value="percent">% Porcentaje</option></select><input id="saleDiscountValue" type="number" min="0" step="0.01" value="0" placeholder="0" aria-label="Valor del descuento"></div>
+              </div>
+              <div class="sales-price-breakdown" id="salePriceBreakdown">
+                <div class="sales-price-row"><span id="saleGrossSubtotalLabel">Subtotal de productos</span><strong id="saleGrossSubtotal">₡0</strong></div>
+                <div class="sales-price-row discount-row hidden" id="saleProductDiscountRow"><span>Descuento en productos</span><strong id="saleProductDiscount">- ₡0</strong></div>
+                <div class="sales-price-row sales-promo-subtotal-row hidden" id="salePromoSubtotalRow"><span>Subtotal con promociones</span><strong id="salePromoSubtotal">₡0</strong></div>
+                <div class="sales-price-row discount-row hidden" id="saleExtraDiscountRow"><span>Descuento adicional</span><strong id="saleExtraDiscount">- ₡0</strong></div>
+                <div class="sales-price-row sales-shipping-line hidden" id="saleShippingRow"><span>Envío</span><strong id="saleShippingAmount">₡0</strong></div>
+                <div class="sales-price-row sales-adjusted-subtotal"><span>Subtotal</span><strong id="saleAdjustedSubtotal">₡0</strong></div>
+                <div class="sales-price-row sales-price-total"><span>Total</span><strong id="saleTotal">₡0</strong></div>
+                <small>Montos en colones costarricenses (CRC). Solo se muestran descuentos y envío cuando corresponden.</small>
+              </div>
+            </section>
+
+            <section class="sales-form-block">
+              <div class="sales-block-heading"><span class="sales-step">02</span><div><h3>Cliente <span class="sales-optional-tag">OPCIONAL</span></h3><p>Seleccioná una ficha existente o continuá como venta ocasional. Para crear o editar clientes, usá el panel Clientes.</p></div></div>
+              <div class="sales-customer-lookup-card" id="saleCustomerPicker">
+                <div class="sales-customer-search-row" id="customerSearchPanel">
+                  <label class="sales-field" for="customerId"><span>Buscar cliente por cédula o nombre</span><input id="customerId" maxlength="100" autocomplete="off" placeholder="Escribí una cédula o nombre…"></label>
+                  <button id="customerLookupBtn" class="sales-primary-button sales-customer-search-button" type="button">Seleccionar</button>
+                  <button id="clearCustomerBtn" class="sales-secondary-button sales-customer-occasional-button" type="button">Venta ocasional</button>
+                </div>
+                <input id="customerRecordId" type="hidden" value="">
+                <select id="customerRecordSelect" class="hidden" aria-hidden="true" tabindex="-1"><option value="">Sin cliente registrado / consumidor ocasional</option></select>
+                <input id="customerIdentification" type="hidden" value="">
+                <input id="customerName" type="hidden" value="">
+                <input id="customerPhone" type="hidden" value="">
+                <input id="customerEmail" type="hidden" value="">
+                <input id="customerAddress" type="hidden" value="">
+                <div id="customerSelectedCard" class="sales-selected-customer hidden" aria-live="polite">
+                  <div class="sales-selected-customer-copy">
+                    <span class="sales-selected-customer-eyebrow">CLIENTE SELECCIONADO</span>
+                    <strong id="selectedCustomerName">—</strong>
+                    <small id="selectedCustomerIdentification"></small>
+                    <small id="selectedCustomerContact"></small>
+                    <small id="selectedCustomerAddress"></small>
+                  </div>
+                  <div class="sales-selected-customer-actions">
+                    <button id="changeCustomerBtn" class="sales-secondary-button" type="button">Cambiar</button>
+                    <button id="clearSelectedCustomerBtn" class="sales-text-button" type="button">Quitar</button>
+                  </div>
+                </div>
+                <div id="customerSearchResults" class="sales-customer-search-results hidden" aria-live="polite"></div>
+                <div class="sales-customer-state-row">
+                  <span id="customerLookupStatus" class="sales-customer-lookup-status" role="status">No se seleccionó un cliente. Podés continuar como venta ocasional.</span>
+                  <button id="goToCustomersBtn" class="sales-text-button hidden" type="button">Abrir panel Clientes</button>
+                </div>
+              </div>
+            </section>
+
+            <details class="sales-optional-block">
+              <summary><span class="sales-step">03</span><span>Datos del vendedor</span><em>Opcional</em></summary>
+              <div class="sales-fields-grid three sales-optional-fields">
+                <label class="sales-field"><span>Nombre</span><input id="sellerName" maxlength="160" placeholder="Nombre del vendedor"></label>
+                <label class="sales-field"><span>Identificación</span><input id="sellerId" maxlength="40" placeholder="Opcional"></label>
+                <label class="sales-field"><span>Teléfono o correo</span><input id="sellerContact" maxlength="120" placeholder="Contacto"></label>
+              </div>
+            </details>
+
+            <section class="sales-form-block">
+              <div class="sales-block-heading"><span class="sales-step">04</span><div><h3>Recibo y pago</h3><p>La operación genera un comprobante comercial interno de Bytech.</p></div></div>
+              <div class="sales-fields-grid two">
+                <label class="sales-field"><span>Comprobante</span><input type="text" value="Recibo comercial Bytech" disabled></label>
+                <label class="sales-field"><span>Método de pago</span><select id="paymentMethod"><option value="No especificado">No especificado</option><option value="SINPE Móvil">SINPE Móvil</option><option value="Transferencia bancaria">Transferencia bancaria</option><option value="Efectivo">Efectivo</option><option value="Tarjeta">Tarjeta</option><option value="Otro">Otro</option></select></label>
+              </div>
+              <label class="sales-field"><span>Observaciones</span><textarea id="saleNotes" maxlength="1000" rows="3" placeholder="Garantía, entrega, referencia de pago u otra nota…"></textarea></label>
+            </section>
+
+            <div class="sales-submit-row">
+              <button id="saveSaleBtn" class="sales-primary-button" type="submit"><span>Registrar venta y generar PDF</span><b>↗</b></button>
+              <button id="clearSaleBtn" class="sales-secondary-button" type="button">Limpiar formulario</button>
+            </div>
+            <p class="sales-form-footnote">La venta y el rebajo de existencias se procesan juntos en Supabase. Si el registro falla, no se descuenta inventario.</p>
+          </form>
+        </section>
+
+        <aside class="sales-summary-column">
+          <section class="sales-card sales-summary-card">
+            <div class="sales-card-kicker">RESUMEN DE ESTA VENTA</div>
+            <div class="sales-summary-amount" id="summaryTotal">₡0</div>
+            <div class="sales-summary-line"><span>Artículos</span><strong id="summaryUnits">0</strong></div>
+            <div class="sales-summary-line"><span>Cliente</span><strong id="summaryCustomer">Sin indicar</strong></div>
+            <div class="sales-summary-line"><span>Comprobante</span><strong id="summaryDocument">Recibo comercial</strong></div>
+            <div class="sales-summary-rule"></div>
+            <div class="sales-summary-assurance"><span>✓</span><div><strong>Inventario sincronizado</strong><small>El stock se valida nuevamente al registrar la venta.</small></div></div>
+          </section>
+          <section class="sales-card sales-help-card"><span class="sales-help-icon">PDF</span><h3>Recibo comercial de Bytech</h3><p>El PDF incluye el logo oficial, los datos del cliente, vendedor (si se indica), productos, pago y consecutivo de la venta.</p><div class="sales-help-divider"></div><small>Las ventas anuladas permanecen en el historial y el inventario se restaura mediante una operación protegida.</small></section>
+        </aside>
+      </div>
+    </section>
+
+    <section id="clientesPanel" class="sales-tab-panel" aria-labelledby="clientesTitle">
+      <div class="sales-panel-heading">
+        <div><p class="sales-eyebrow">BASE DE CLIENTES</p><h2 id="clientesTitle">Clientes</h2><p>Consultá, registrá y actualizá los datos de tus clientes sin salir de Facturar y Reportes.</p></div>
+        <button id="newCustomerBtn" class="sales-primary-button" type="button">＋ Nuevo cliente</button>
+      </div>
+      <div class="sales-customers-layout">
+        <section class="sales-card sales-customers-list-card">
+          <div class="sales-customers-list-heading"><div><strong>Directorio de clientes</strong><small id="customersListSummary">Cargando clientes…</small></div><input id="customersSearch" type="search" placeholder="Buscar por cédula, nombre o teléfono…" aria-label="Buscar clientes"></div>
+          <div id="customersList" class="sales-customers-list"><p class="sales-empty-state">Cargando clientes…</p></div>
+        </section>
+        <section class="sales-card sales-customer-editor-card">
+          <div class="sales-customer-editor-heading"><strong id="customerEditorTitle">Registrar cliente</strong><small>La identificación es opcional, pero si se proporciona no se puede duplicar.</small></div>
+          <form id="customerForm" class="sales-customer-form">
+            <input id="editCustomerId" type="hidden" value="">
+            <label class="sales-field"><span>Identificación / cédula</span><input id="clientIdentification" maxlength="40" placeholder="Cédula física, jurídica, DIMEX u otra"></label>
+            <label class="sales-field"><span>Nombre completo <b>*</b></span><input id="clientName" maxlength="160" required placeholder="Nombre o razón social"></label>
+            <div class="sales-fields-grid two">
+              <label class="sales-field"><span>Teléfono</span><input id="clientPhone" maxlength="40" placeholder="8888-8888"></label>
+              <label class="sales-field"><span>Correo</span><input id="clientEmail" type="email" maxlength="180" placeholder="cliente@correo.com"></label>
+            </div>
+            <label class="sales-field"><span>Dirección</span><input id="clientAddress" maxlength="240" placeholder="Provincia, cantón y otras señas"></label>
+            <label class="sales-field"><span>Observaciones</span><textarea id="clientNotes" maxlength="1000" rows="3" placeholder="Notas internas del cliente…"></textarea></label>
+            <div class="sales-customer-form-actions"><button id="saveCustomerBtn" class="sales-primary-button" type="submit">Guardar cliente</button><button id="cancelCustomerEditBtn" class="sales-secondary-button" type="button">Limpiar</button></div>
+          </form>
+        </section>
+      </div>
+    </section>
+
+    <section id="reportesPanel" class="sales-tab-panel" aria-labelledby="reportesTitle">
+      <div class="sales-panel-heading">
+        <div><p class="sales-eyebrow">CONTROL Y ANÁLISIS</p><h2 id="reportesTitle">Reportes de ventas</h2><p>Consultá el movimiento comercial, los comprobantes y el estado de envío de cada recibo.</p></div>
+        <button id="refreshReportsBtn" class="sales-secondary-button" type="button">↻ Actualizar</button>
+      </div>
+      <section class="sales-card sales-report-filter">
+        <div class="sales-filter-title"><strong>Período de consulta</strong><span id="reportPeriodLabel">—</span></div>
+        <div class="sales-filter-controls">
+          <label class="sales-field"><span>Desde</span><input id="reportFrom" type="date"></label>
+          <label class="sales-field"><span>Hasta</span><input id="reportTo" type="date"></label>
+          <button id="applyReportFilters" class="sales-primary-button sales-filter-button" type="button">Aplicar filtros</button>
+          <button id="exportReportCsv" class="sales-secondary-button" type="button">Exportar CSV</button>
+        </div>
+      </section>
+
+      <div class="sales-kpi-grid">
+        <article class="sales-card sales-kpi"><span>Ventas completadas</span><strong id="kpiSalesCount">0</strong><small>Operaciones efectivas del período</small></article>
+        <article class="sales-card sales-kpi"><span>Ingresos netos</span><strong id="kpiSalesTotal">₡0</strong><small>Descuentos + envío incluido</small></article>
+        <article class="sales-card sales-kpi"><span>Ventas a precio regular</span><strong id="kpiGrossTotal">₡0</strong><small>Antes de descuentos</small></article>
+        <article class="sales-card sales-kpi"><span>Descuentos aplicados</span><strong id="kpiDiscounts">₡0</strong><small>Productos + venta</small></article>
+        <article class="sales-card sales-kpi"><span>Envíos cobrados</span><strong id="kpiShippingTotal">₡0</strong><small>Importe de envíos incluidos</small></article>
+        <article class="sales-card sales-kpi"><span>Promedio por venta</span><strong id="kpiAverage">₡0</strong><small>Ticket promedio neto</small></article>
+        <article class="sales-card sales-kpi"><span>Unidades vendidas</span><strong id="kpiUnits">0</strong><small>Productos de ventas completadas</small></article>
+        <article class="sales-card sales-kpi sales-kpi-cancelled"><span>Ventas anuladas</span><strong id="kpiCancelledCount">0</strong><small>Importe anulado: <b id="kpiCancelledTotal">₡0</b></small></article>
+      </div>
+
+      <div class="sales-report-breakdowns">
+        <section class="sales-card sales-breakdown-card"><div class="sales-breakdown-heading"><strong>Resumen de operaciones</strong><small>Estado de las ventas en el período</small></div><div id="documentBreakdown" class="sales-breakdown-list"></div></section>
+        <section class="sales-card sales-breakdown-card"><div class="sales-breakdown-heading"><strong>Ingresos por método de pago</strong><small>Montos netos recibidos por método</small></div><div id="paymentBreakdown" class="sales-breakdown-list"></div></section>
+        <section class="sales-card sales-breakdown-card"><div class="sales-breakdown-heading"><strong>Descuentos del período</strong><small>Desglose de promociones y descuentos adicionales</small></div><div id="discountBreakdown" class="sales-breakdown-list"></div></section>
+        <section class="sales-card sales-breakdown-card"><div class="sales-breakdown-heading"><strong>Clientes</strong><small>Frecuencia de compra en el período</small></div><div id="customerBreakdown" class="sales-breakdown-list"></div></section>
+        <section class="sales-card sales-breakdown-card"><div class="sales-breakdown-heading"><strong>Productos más vendidos</strong><small>Top 5 por unidades · importe de líneas antes del descuento global</small></div><div id="topProductsBreakdown" class="sales-breakdown-list"></div></section>
+      </div>
+
+      <section class="sales-card sales-report-list-card">
+        <div class="sales-report-list-heading"><div><strong>Registro de operaciones</strong><p>Historial administrativo con acceso a cada comprobante.</p></div><div class="sales-report-list-filters"><select id="reportStatusFilter" aria-label="Filtrar por estado"><option value="all">Todas las ventas</option><option value="completed">Completadas</option><option value="cancelled">Anuladas</option></select><input id="reportSearch" type="search" placeholder="Buscar recibo, cliente o correo…" aria-label="Buscar ventas"></div></div>
+        <div id="salesReportList" class="sales-report-list"><p class="sales-empty-state">Cargando registros...</p></div>
+        <p id="reportLimitNote" class="sales-report-footnote"></p>
+      </section>
+      
+    </section>
+
+    <footer class="sales-module-footer"><span>BYTECH COSTA RICA</span><span>CONTROL COMERCIAL · ADMINISTRACIÓN</span></footer>
+  </main>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.2/dist/jspdf.umd.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/jspdf-autotable@3.8.4/dist/jspdf.plugin.autotable.min.js"></script>
+  <script src="js/config.js"></script>
+  <script src="js/supabase-client.js"></script>
+  <script src="js/branding.js"></script>
+  <script src="js/sales-official.js?v=20261226-recibo-clientes-v8"></script>
+</body>
+</html>
