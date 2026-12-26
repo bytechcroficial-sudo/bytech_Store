@@ -495,8 +495,8 @@
     });
     y = doc.lastAutoTable.finalY + 9;
 
-    // Resumen compacto: los descuentos se detallan una sola vez y el envío se suma después.
-    const summaryWidth = 96;
+    // Resumen de venta compacto: se reduce el ancho, el alto de filas y el bloque del total.
+    const summaryWidth = 78;
     const summaryX = right - summaryWidth;
     const saleGross = Number(sale.subtotal ?? sale.total ?? 0);
     const productDiscount = Number(sale.product_discount_total || 0);
@@ -510,43 +510,46 @@
     if (extraSaleDiscount > 0.009) summaryRows.push({ label: "Descuento adicional", value: -extraSaleDiscount, discount: true });
     if (shippingIncluded) summaryRows.push({ label: "Envío", value: shippingCost, shipping: true });
     const finalSubtotal = Number(sale.total || 0);
-    summaryRows.push({ label: "Subtotal", value: finalSubtotal, subtotal: true });
-    const summaryHeight = 13 + summaryRows.length * 7.2 + 22;
-    if (y + summaryHeight + 25 > pageHeight - 24) { doc.addPage(); y = 22; }
-    doc.setFillColor(246, 249, 252);
-    doc.setDrawColor(224, 232, 240);
-    doc.roundedRect(summaryX - 3, y - 5, summaryWidth + 3, summaryHeight, 2.5, 2.5, "FD");
+    summaryRows.push({ label: "Subtotal final", value: finalSubtotal, subtotal: true });
+
+    const summaryRowStep = 5.4;
+    const totalBlockHeight = 13;
+    const summaryHeight = 7 + (summaryRows.length * summaryRowStep) + 1.5 + totalBlockHeight + 5;
+    if (y + summaryHeight + 22 > pageHeight - 24) { doc.addPage(); y = 22; }
+    doc.setFillColor(248, 250, 252);
+    doc.setDrawColor(229, 235, 242);
+    doc.roundedRect(summaryX - 2.5, y - 4, summaryWidth + 2.5, summaryHeight, 2, 2, "FD");
     doc.setFont("helvetica", "bold");
-    doc.setFontSize(7);
-    doc.setTextColor(65, 83, 103);
-    doc.text("RESUMEN DE LA VENTA", summaryX + 2, y + 1);
-    y += 9;
+    doc.setFontSize(6.1);
+    doc.setTextColor(91, 108, 126);
+    doc.text("RESUMEN DE LA VENTA", summaryX + 1.5, y + .5);
+    y += 5.8;
     summaryRows.forEach(row => {
-      doc.setFont("helvetica", row.subtle ? "bold" : "normal");
-      doc.setFontSize(7.1);
+      doc.setFont("helvetica", row.subtotal ? "bold" : "normal");
+      doc.setFontSize(6.15);
       if (row.discount) doc.setTextColor(37, 137, 94);
       else if (row.subtotal) doc.setTextColor(47, 66, 85);
-      else if (row.subtle) doc.setTextColor(71, 91, 111);
       else doc.setTextColor(91, 108, 128);
-      doc.text(row.label, summaryX + 2, y);
+      doc.text(row.label, summaryX + 1.5, y);
       const valueLabel = row.discount ? `- ${pdfMoney(Math.abs(row.value))}` : (row.shipping && row.value <= 0 ? "Gratis" : pdfMoney(row.value));
       doc.setFont("helvetica", row.subtotal ? "bold" : "normal");
+      doc.setFontSize(6.15);
       doc.setTextColor(row.discount ? 31 : 47, row.discount ? 130 : 66, row.discount ? 87 : 85);
-      doc.text(valueLabel, right - 2, y, { align: "right" });
-      y += row.subtotal ? 8.2 : 7.2;
+      doc.text(valueLabel, right - 1.5, y, { align: "right" });
+      y += summaryRowStep;
     });
-    y += 2;
+    y += 1.5;
     doc.setFillColor(8, 20, 36);
-    doc.roundedRect(summaryX - 3, y - 4.5, summaryWidth + 3, 18, 2, 2, "F");
+    doc.roundedRect(summaryX - 2.5, y - 3.5, summaryWidth + 2.5, totalBlockHeight, 1.8, 1.8, "F");
     doc.setFillColor(77, 163, 255);
-    doc.roundedRect(summaryX - 3, y - 4.5, 2, 18, 1, 1, "F");
+    doc.roundedRect(summaryX - 2.5, y - 3.5, 1.7, totalBlockHeight, .8, .8, "F");
     doc.setFont("helvetica", "bold");
-    doc.setFontSize(8);
+    doc.setFontSize(7);
     doc.setTextColor(183, 202, 225);
-    doc.text("TOTAL", summaryX + 2, y + 2.5);
+    doc.text("TOTAL", summaryX + 1.5, y + 1.4);
     doc.setTextColor(143, 201, 255);
-    doc.setFontSize(11.5);
-    doc.text(pdfMoney(sale.total), right - 2, y + 2.5, { align: "right" });
+    doc.setFontSize(9.2);
+    doc.text(pdfMoney(sale.total), right - 1.5, y + 1.4, { align: "right" });
 
     doc.setFont("helvetica", "bold");
     doc.setFontSize(6.5);

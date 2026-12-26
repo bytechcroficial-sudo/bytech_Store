@@ -1,0 +1,15 @@
+BYTECH · ACTUALIZACIÓN V10
+
+Esta actualización compacta el resumen de ventas del recibo PDF y el resumen lateral de la pestaña Facturar.
+
+Cambios:
+- Bloque de resumen del PDF más angosto y de menor altura.
+- Filas, tipografías y bloque TOTAL más compactos.
+- Resumen lateral de Facturar con menos relleno y jerarquía visual más discreta.
+- Se mantienen los importes, los descuentos condicionales, el envío y el orden de cálculo existente.
+
+Instalación:
+Reemplazá el contenido publicado en Netlify con la carpeta bytech-store de este ZIP.
+No requiere ejecutar SQL ni modificar Supabase.
+
+Nota: no se ha publicado en Netlify ni se ha ejecutado una prueba contra el proyecto Supabase real.

@@ -214,3 +214,17 @@
 /* V9: subtotal y total quedan al final, después de descuentos y envío. */
 .sales-price-row.sales-adjusted-subtotal{margin-top:3px;padding-top:10px;border-top:1px solid rgba(145,171,199,.2);color:#c5d8eb;font-weight:750}
 .sales-price-row.sales-adjusted-subtotal strong{color:#e5f2ff;font-size:13px}
+
+
+/* Resumen lateral más ligero: conserva la información esencial sin dominar el formulario. */
+.sales-summary-card{padding:13px 14px;border-radius:12px;box-shadow:0 8px 24px rgba(0,0,0,.09)}
+.sales-card-kicker{font-size:7px;letter-spacing:.12em}
+.sales-summary-amount{margin:6px 0 9px;font-size:24px;line-height:1.05}
+.sales-summary-line{padding:5px 0;font-size:8px}
+.sales-summary-line strong{font-size:8px}
+.sales-summary-rule{margin:6px 0 8px}
+.sales-summary-assurance{gap:7px;align-items:center}
+.sales-summary-assurance>span{width:19px;height:19px;flex:0 0 19px;border-radius:6px;font-size:10px}
+.sales-summary-assurance div{gap:2px}
+.sales-summary-assurance strong{font-size:8px}
+.sales-summary-assurance small{font-size:7px;line-height:1.35}
