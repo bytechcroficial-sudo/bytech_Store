@@ -1,0 +1,46 @@
+BYTECH STORE · ACTUALIZACIÓN V12.6.0
+Mejoras de formulario de cupones, factura y flujo de actualización tras guardar
+
+CAMBIOS
+
+1. SELECTOR DE PRODUCTOS EN CUPONES
+- Las casillas de selección tienen un tamaño fijo y compacto; ya no ocupan todo el ancho del renglón.
+- Los nombres de productos quedan visibles, con el código/marca/stock como información secundaria.
+- La lista pasa a dos columnas en pantallas amplias y una columna en pantallas pequeñas.
+- Se conserva la búsqueda, selección de visibles y limpieza de selección.
+
+2. PDF DE FACTURAS, COMPROBANTES Y PROFORMAS
+- Se rediseñó la cabecera y se movió el teléfono de Bytech al área superior, junto a la marca. Ya no aparece aislado en el centro del pie de página.
+- Se ajustó la distribución de datos del cliente y vendedor.
+- Se reorganizó la tabla de productos con columnas de ancho fijo, tamaños tipográficos compactos y salto de línea en descripciones largas.
+- El resumen de venta usa columnas fijas y evita solapar los conceptos con los importes.
+- En la primera página se muestra el total de la venta y el método de pago, pero no se repiten el total abonado ni el saldo pendiente.
+- En apartados, la segunda página contiene el resumen de total de venta, total abonado y saldo pendiente/anulado, seguido por el historial de movimientos.
+- Observaciones y motivo de anulación se dibujan antes de la página del historial, por lo que no se superponen con el resumen de saldos.
+- El teléfono se integra en la cabecera de la factura y del cupón promocional; se elimina del pie de página y se conserva únicamente el número de página.
+- En ventas anuladas, el saldo que se muestra en el PDF se calcula como total menos pagos recibidos, para que el saldo anulado no aparezca como cero solo porque el estado contable fue cerrado.
+
+3. LIMPIEZA Y RECARGA DESPUÉS DE GUARDAR
+- Después de registrar una venta, el formulario se limpia por completo.
+- Después de generar o actualizar una proforma, el formulario también se limpia.
+- Se vuelven a consultar desde Supabase productos, clientes, facturas, proformas y cupones, en dos fases para que los listados dependientes tengan primero los datos maestros actualizados.
+- La pantalla no se recarga de forma forzada: se actualizan los datos de todos los módulos sin interrumpir la descarga del PDF ni la sesión administrativa.
+- Si alguna consulta falla, la operación guardada se conserva y se informa cuáles módulos no pudieron actualizarse.
+
+INSTALACIÓN
+1. Desplegá la carpeta completa bytech-store de este ZIP en Netlify, reemplazando la versión anterior.
+2. No se requiere migración SQL para esta versión.
+3. Recargá Facturar y Reportes con Ctrl + Shift + R para tomar los nuevos archivos de estilo y JavaScript.
+
+VALIDACIONES REALIZADAS
+- node --check sobre todos los archivos JavaScript del sitio.
+- Revisión de IDs HTML duplicados y referencias a IDs desde JavaScript.
+- Revisión estática de distribución de columnas de PDF: las tablas de productos (180 mm), resumen (108 mm) e historial de pagos (179 mm) caben dentro del área imprimible A4 de 180 mm.
+- Prueba estructural con motor PDF simulado para venta normal, apartado pendiente, apartado anulado, venta con cupón, proforma y apartado extenso con múltiples productos y pagos. Se comprobó separación de páginas, etiquetas de saldo, posición de observaciones y ausencia de abonos en ventas normales.
+- Revisión estática de la estructura: observaciones y motivo de anulación antes del historial; página de pagos independiente; sin teléfono en el pie.
+- Esta prueba simula las coordenadas y saltos de página del flujo, pero no equivale a una inspección visual de un PDF real generado por jsPDF.
+- Revisión de que venta y proforma ejecutan limpieza de formulario y recarga de los módulos después de guardar.
+- Integridad del ZIP verificada.
+
+IMPORTANTE
+- No se ejecutó una venta de prueba en Supabase de producción ni se generó una muestra visual con datos reales. La validación anterior es estática y de estructura del código; verificá el PDF en el navegador con una venta normal, un apartado, un apartado ya pagado, uno anulado y una venta con cupón antes de utilizar la versión con clientes.

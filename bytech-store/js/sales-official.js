@@ -49,7 +49,11 @@
     if (busy) {
       if (!button.dataset.originalText) button.dataset.originalText = button.innerHTML;
       button.disabled = true;
-      if (label) button.textContent = label;
+      if (label) {
+        const labelNode = button.querySelector("span");
+        if (labelNode) labelNode.textContent = label;
+        else button.textContent = label;
+      }
     } else {
       button.disabled = false;
       if (button.dataset.originalText) button.innerHTML = button.dataset.originalText;
@@ -514,8 +518,12 @@
     activeProformaData = null;
     editingProformaId = null;
     $("createProformaBtn").textContent = "Generar proforma PDF";
+    // Si el formulario se limpia mientras el botón está ocupado, su etiqueta por defecto
+    // debe prevalecer sobre el HTML guardado temporalmente por setBusy().
+    delete $("createProformaBtn").dataset.originalText;
     $("saveSaleBtn").disabled = false;
-    $("saveSaleBtn").querySelector("span").textContent = "Registrar venta y generar PDF";
+    $("saveSaleBtn").innerHTML = '<span>Registrar venta y generar PDF</span><b>↗</b>';
+    delete $("saveSaleBtn").dataset.originalText;
     $("saleCouponCode").value = "";
     $("saleCouponStatus").textContent = "Opcional. El cupón no se combina con el descuento adicional general.";
     $("clearSaleCouponBtn").classList.add("hidden");
@@ -573,31 +581,64 @@
     const { jsPDF } = window.jspdf;
     const doc = new jsPDF({ unit: "mm", format: "a4", compress: true });
     if (typeof doc.autoTable !== "function") throw new Error("No se pudo cargar el componente de tablas del PDF. Revisá tu conexión e intentá de nuevo.");
+
     const pageWidth = doc.internal.pageSize.getWidth();
     const pageHeight = doc.internal.pageSize.getHeight();
     const left = 15;
     const right = pageWidth - 15;
     const width = right - left;
-    const items = Array.isArray(sale.bytech_sale_items) ? sale.bytech_sale_items : (Array.isArray(sale.items) ? sale.items : []);
+    const bottomLimit = pageHeight - 23;
+    const items = Array.isArray(sale.bytech_sale_items)
+      ? sale.bytech_sale_items
+      : (Array.isArray(sale.items) ? sale.items : []);
+    const payments = (Array.isArray(sale.bytech_sale_payments) ? [...sale.bytech_sale_payments] : [])
+      .sort((a, b) => new Date(a.created_at || 0) - new Date(b.created_at || 0));
     const isCancelled = sale.sale_status === "cancelled";
-    const docLabel = isProforma ? "PROFORMA · COTIZACIÓN COMERCIAL" : (isCancelled ? "COMPROBANTE DE VENTA · ANULADO" : "COMPROBANTE DE VENTA");
+    const isApartado = !isProforma && (
+      Boolean(sale.was_apartado) ||
+      sale.payment_status === "partial" ||
+      payments.length > 1
+    );
+    const receivedFromHistory = payments.reduce((sum, payment) => sum + Number(payment.amount || 0), 0);
+    const finalTotal = Math.max(0, Number(sale.total || 0));
+    const paid = Math.max(0, Number(sale.amount_paid ?? (receivedFromHistory > 0 ? receivedFromHistory : finalTotal)));
+    // Al anular una venta, Supabase puede llevar el saldo contable a cero. Para el comprobante
+    // se muestra el saldo que quedó sin cobrar antes de anular, calculado contra los pagos reales.
+    const balance = isCancelled
+      ? Math.max(0, finalTotal - paid)
+      : Math.max(0, Number(sale.balance_due ?? (finalTotal - paid)));
+    const docLabel = isProforma
+      ? "PROFORMA · COTIZACIÓN COMERCIAL"
+      : (isCancelled ? "COMPROBANTE DE VENTA · ANULADO" : "COMPROBANTE DE VENTA");
 
-    // Cabecera de marca.
+    const drawContinuationHeader = (label = "BYTECH COSTA RICA  ·  COMPROBANTE DE VENTA") => {
+      doc.setFillColor(7, 11, 20);
+      doc.rect(0, 0, pageWidth, 13, "F");
+      doc.setTextColor(223, 234, 246);
+      doc.setFont("helvetica", "bold");
+      doc.setFontSize(7);
+      doc.text(label, left, 8.5);
+    };
+
+    // Cabecera principal: el teléfono se integra aquí y deja de aparecer suelto en el pie.
     doc.setFillColor(7, 11, 20);
     doc.rect(0, 0, pageWidth, 48, "F");
     doc.setFillColor(77, 163, 255);
     doc.rect(0, 47, pageWidth * .68, 1.1, "F");
     doc.setFillColor(128, 101, 255);
     doc.rect(pageWidth * .68, 47, pageWidth * .32, 1.1, "F");
-    addLogoToPdf(doc, left, 9, 68, 29);
+    addLogoToPdf(doc, left, 8, 68, 31);
+    doc.setFont("helvetica", "normal");
+    doc.setFontSize(6.8);
+    doc.setTextColor(158, 190, 222);
+    doc.text("BYTECH  ·  +506 6039 9665", left, 43);
     doc.setTextColor(183, 199, 218);
     doc.setFont("helvetica", "bold");
     doc.setFontSize(7);
     doc.text(docLabel, right, 13, { align: "right" });
     doc.setTextColor(245, 249, 255);
-    doc.setFont("helvetica", "bold");
     doc.setFontSize(13);
-    doc.text(String(sale.receipt_number || ""), right, 22, { align: "right" });
+    doc.text(String(sale.receipt_number || sale.proforma_number || ""), right, 22, { align: "right" });
     doc.setTextColor(158, 178, 200);
     doc.setFont("helvetica", "normal");
     doc.setFontSize(8);
@@ -612,15 +653,15 @@
       doc.text("VENTA ANULADA", right, 43, { align: "right" });
     }
 
-    let y = 58;
+    let y = 57;
     const sectionTitle = (title, subtitle = "") => {
       doc.setFont("helvetica", "bold");
-      doc.setFontSize(8.5);
+      doc.setFontSize(8.2);
       doc.setTextColor(28, 47, 71);
       doc.text(title.toUpperCase(), left, y);
       if (subtitle) {
         doc.setFont("helvetica", "normal");
-        doc.setFontSize(6.5);
+        doc.setFontSize(6.4);
         doc.setTextColor(118, 136, 158);
         doc.text(subtitle, right, y, { align: "right" });
       }
@@ -630,16 +671,43 @@
       y += 7;
     };
     const cardField = (label, value, x, atY, maxWidth) => {
-      if (!value) return;
+      if (!String(value || "").trim()) return;
       doc.setFont("helvetica", "bold");
-      doc.setFontSize(6);
+      doc.setFontSize(5.8);
       doc.setTextColor(118, 136, 158);
       doc.text(label.toUpperCase(), x, atY);
       doc.setFont("helvetica", "normal");
-      doc.setFontSize(8);
+      doc.setFontSize(7.4);
       doc.setTextColor(39, 55, 75);
       const lines = doc.splitTextToSize(String(value), maxWidth).slice(0, 2);
-      doc.text(lines, x, atY + 4);
+      doc.text(lines, x, atY + 3.6);
+    };
+    const ensureSpace = (needed, continuationLabel) => {
+      if (y + needed <= bottomLimit) return;
+      doc.addPage();
+      drawContinuationHeader(continuationLabel);
+      y = 21;
+    };
+    const drawTextPanel = (title, text, variant = "normal") => {
+      const clean = String(text || "").trim();
+      if (!clean) return;
+      const lines = doc.splitTextToSize(clean, width - 12);
+      const panelHeight = Math.max(14, lines.length * 3.6 + 8);
+      ensureSpace(panelHeight + 12, isCancelled ? "BYTECH COSTA RICA  ·  VENTA ANULADA" : "BYTECH COSTA RICA  ·  COMPROBANTE DE VENTA");
+      sectionTitle(title);
+      if (variant === "danger") {
+        doc.setFillColor(255, 244, 245);
+        doc.setDrawColor(245, 205, 210);
+      } else {
+        doc.setFillColor(246, 249, 252);
+        doc.setDrawColor(229, 235, 242);
+      }
+      doc.roundedRect(left, y - 2, width, panelHeight, 2, 2, "FD");
+      doc.setFont("helvetica", "normal");
+      doc.setFontSize(7.2);
+      doc.setTextColor(variant === "danger" ? 105 : 69, variant === "danger" ? 47 : 85, variant === "danger" ? 56 : 103);
+      doc.text(lines, left + 6, y + 4);
+      y += panelHeight + 4;
     };
 
     sectionTitle("Información del cliente", "DATOS DEL COMPRADOR");
@@ -650,89 +718,88 @@
       ["Correo", sale.customer_email],
       ["Dirección", sale.customer_address]
     ].filter(([, value]) => String(value || "").trim());
-    const cols = 2;
-    const fieldRows = Math.ceil(customerValues.length / cols);
-    const fieldH = 11;
-    const boxH = Math.max(18, fieldRows * fieldH + 4);
+    const fieldRows = Math.ceil(customerValues.length / 2);
+    const fieldHeight = 11.5;
+    const customerBoxHeight = Math.max(18, fieldRows * fieldHeight + 5);
     doc.setFillColor(246, 249, 252);
     doc.setDrawColor(229, 235, 242);
-    doc.roundedRect(left, y - 3, width, boxH, 2.5, 2.5, "FD");
+    doc.roundedRect(left, y - 3, width, customerBoxHeight, 2.5, 2.5, "FD");
     customerValues.forEach(([label, value], index) => {
-      const col = index % 2;
+      const column = index % 2;
       const row = Math.floor(index / 2);
-      const x = left + 6 + col * (width / 2);
-      cardField(label, value, x, y + 4 + row * fieldH, width / 2 - 13);
+      const x = left + 6 + column * (width / 2);
+      cardField(label, value, x, y + 3.5 + row * fieldHeight, width / 2 - 13);
     });
-    y += boxH + 5;
+    y += customerBoxHeight + 5;
 
     if (sale.seller_name || sale.seller_identification || sale.seller_contact) {
       sectionTitle("Información del vendedor");
-      const sellerLines = [
+      const sellerLine = [
         sale.seller_name ? `Nombre: ${sale.seller_name}` : "",
         sale.seller_identification ? `Identificación: ${sale.seller_identification}` : "",
         sale.seller_contact ? `Contacto: ${sale.seller_contact}` : ""
-      ].filter(Boolean);
+      ].filter(Boolean).join("   ·   ");
       doc.setFont("helvetica", "normal");
-      doc.setFontSize(7.5);
+      doc.setFontSize(7);
       doc.setTextColor(61, 79, 100);
-      doc.text(doc.splitTextToSize(sellerLines.join("     ·     "), width), left, y);
-      y += 6;
+      const sellerLines = doc.splitTextToSize(sellerLine, width);
+      doc.text(sellerLines, left, y);
+      y += Math.max(5, sellerLines.length * 3.5 + 1);
     }
 
     sectionTitle("Detalle de productos", `${items.length} ${items.length === 1 ? "línea" : "líneas"}`);
     const tableRows = items.map(item => {
       const quantity = Number(item.quantity || 0);
       const regularUnit = Number(item.unit_regular_price ?? item.unit_price ?? 0);
-      const catalogDiscount = Number(item.product_discount_total || 0);
+      const discountTotal = Number(item.product_discount_total || 0) + Number(item.item_discount_total || 0);
+      const detail = [
+        item.product_name || "Producto",
+        item.product_brand ? `Marca: ${item.product_brand}` : "",
+        item.product_code ? `Código: ${item.product_code}` : ""
+      ].filter(Boolean).join("\n");
       const specialDiscount = Number(item.item_discount_total || 0);
-      const discountTotal = catalogDiscount + specialDiscount;
-      const detail = [item.product_name || "Producto", item.product_brand, item.product_code ? `Código: ${item.product_code}` : ""]
-        .filter(Boolean).join("\n");
-      const specialDiscountNote = specialDiscount > 0.009
-        ? `\nDescuento especial: ${item.item_discount_type === "percent" ? `${Number(item.item_discount_value || 0)}%` : pdfMoney(item.item_discount_value || 0)}`
-        : "";
-      const giftNote = Number(item.item_discount_value || 0) >= 100 && item.item_discount_type === "percent" ? "\nREGALÍA" : "";
+      const notes = [];
+      if (specialDiscount > .009) {
+        notes.push(`Descuento especial: ${item.item_discount_type === "percent" ? `${Number(item.item_discount_value || 0)}%` : pdfMoney(item.item_discount_value || 0)}`);
+      }
+      if (item.item_discount_type === "percent" && Number(item.item_discount_value || 0) >= 100) notes.push("REGALÍA");
       return [
-        `${detail}${specialDiscountNote}${giftNote}`,
+        [detail, ...notes].filter(Boolean).join("\n"),
         String(quantity),
         pdfMoney(regularUnit),
-        discountTotal > 0.009 ? `- ${pdfMoney(discountTotal)}` : "—",
+        discountTotal > .009 ? `- ${pdfMoney(discountTotal)}` : "—",
         pdfMoney(item.line_total ?? Math.max(0, Number(item.unit_price || 0) * quantity - specialDiscount))
       ];
     });
-    const tableHead = ["PRODUCTO / CÓDIGO", "CANT.", "PRECIO REGULAR", "DESCUENTO", "TOTAL LÍNEA"];
-    const itemColumnStyles = {
-      0: { cellWidth: 78 },
-      1: { cellWidth: 14, halign: "center" },
-      2: { cellWidth: 29, halign: "right" },
-      3: { cellWidth: 29, halign: "right" },
-      4: { cellWidth: 28, halign: "right", fontStyle: "bold" }
-    };
+    const continuationDocumentTitle = isProforma ? "BYTECH COSTA RICA  ·  PROFORMA COMERCIAL" : "BYTECH COSTA RICA  ·  COMPROBANTE DE VENTA";
     doc.autoTable({
       startY: y,
-      head: [tableHead],
+      head: [["PRODUCTO / DESCRIPCIÓN", "CANT.", "PRECIO UNITARIO", "DESCUENTO", "TOTAL LÍNEA"]],
       body: tableRows,
       theme: "striped",
-      margin: { left, right: pageWidth - right, bottom: 24 },
-      styles: { font: "helvetica", fontSize: 7.2, cellPadding: 2.1, textColor: [47, 64, 83], lineColor: [229, 235, 242], lineWidth: .15, overflow: "linebreak", valign: "middle" },
-      headStyles: { fillColor: [10, 24, 42], textColor: [235, 243, 252], fontStyle: "bold", fontSize: 6.8, cellPadding: 2.4 },
+      margin: { left, right: pageWidth - right, bottom: 23 },
+      styles: {
+        font: "helvetica", fontSize: 6.7, cellPadding: 2.0,
+        textColor: [47, 64, 83], lineColor: [229, 235, 242], lineWidth: .15,
+        overflow: "linebreak", valign: "middle", minCellHeight: 7
+      },
+      headStyles: { fillColor: [10, 24, 42], textColor: [235, 243, 252], fontStyle: "bold", fontSize: 6.3, cellPadding: 2.3 },
       alternateRowStyles: { fillColor: [247, 250, 253] },
-      columnStyles: itemColumnStyles,
+      columnStyles: {
+        0: { cellWidth: 84, halign: "left" },
+        1: { cellWidth: 12, halign: "center" },
+        2: { cellWidth: 28, halign: "right" },
+        3: { cellWidth: 28, halign: "right" },
+        4: { cellWidth: 28, halign: "right", fontStyle: "bold" }
+      },
       didDrawPage: () => {
-        if (doc.internal.getCurrentPageInfo().pageNumber > 1) {
-          doc.setFillColor(7, 11, 20);
-          doc.rect(0, 0, pageWidth, 13, "F");
-          doc.setTextColor(223, 234, 246);
-          doc.setFont("helvetica", "bold");
-          doc.setFontSize(7);
-          doc.text(isProforma ? "BYTECH COSTA RICA  ·  PROFORMA COMERCIAL" : "BYTECH COSTA RICA  ·  COMPROBANTE DE VENTA", left, 8.5);
-        }
+        if (doc.internal.getCurrentPageInfo().pageNumber > 1) drawContinuationHeader(continuationDocumentTitle);
       }
     });
     y = doc.lastAutoTable.finalY + 6;
 
-    // Resumen tabular: columnas fijas para evitar cruces y desbordes en importes largos.
-    const summaryWidth = 104;
+    // Resumen con anchuras compactas y fijas. Los importes nunca comparten celda con etiquetas largas.
+    const summaryWidth = 108;
     const summaryX = right - summaryWidth;
     const saleGross = Number(sale.subtotal ?? sale.total ?? 0);
     const productDiscount = Number(sale.product_discount_total || 0);
@@ -740,187 +807,174 @@
     const extraSaleDiscount = Math.max(0, Number(sale.sale_discount_total || 0) - couponDiscount);
     const shippingIncluded = Boolean(sale.shipping_included);
     const shippingCost = shippingIncluded ? Number(sale.shipping_cost || 0) : 0;
-    const finalTotal = Number(sale.total || 0);
     const finalMerchandiseSubtotal = Math.max(0, finalTotal - shippingCost);
     const subtotalAfterProductDiscount = Number(sale.subtotal_after_product_discount ?? Math.max(0, saleGross - productDiscount));
     const summaryRows = [["Subtotal antes de descuentos", pdfMoney(saleGross)]];
-    if (productDiscount > 0.009) summaryRows.push(["Descuentos por producto", `- ${pdfMoney(productDiscount)}`]);
-    summaryRows.push(["Subtotal después de descuentos por producto", pdfMoney(subtotalAfterProductDiscount)]);
-    if (extraSaleDiscount > 0.009) summaryRows.push(["Descuento adicional", `- ${pdfMoney(extraSaleDiscount)}`]);
-    if (couponDiscount > 0.009) summaryRows.push([`Cupón ${sale.coupon_code || "promocional"}`, `- ${pdfMoney(couponDiscount)}`]);
+    if (productDiscount > .009) summaryRows.push(["Descuentos por producto", `- ${pdfMoney(productDiscount)}`]);
+    if (productDiscount > .009) summaryRows.push(["Subtotal tras descuentos por producto", pdfMoney(subtotalAfterProductDiscount)]);
+    if (extraSaleDiscount > .009) summaryRows.push(["Descuento adicional", `- ${pdfMoney(extraSaleDiscount)}`]);
+    if (couponDiscount > .009) summaryRows.push([`Cupón ${sale.coupon_code || "promocional"}`, `- ${pdfMoney(couponDiscount)}`]);
     summaryRows.push(["Subtotal neto", pdfMoney(finalMerchandiseSubtotal)]);
     if (shippingIncluded) summaryRows.push(["Envío", shippingCost > 0 ? pdfMoney(shippingCost) : "Gratis"]);
-    const summaryHead = [["RESUMEN DE LA VENTA", "MONTO"]];
-    const summaryFoot = [[isCancelled ? "TOTAL ANULADO" : "TOTAL", pdfMoney(finalTotal)]];
-    if (y + 22 + summaryRows.length * 6 > pageHeight - 24) { doc.addPage(); y = 22; }
+
+    const summaryEstimatedHeight = 12 + summaryRows.length * 6.1;
+    if (y + summaryEstimatedHeight > bottomLimit) {
+      doc.addPage();
+      drawContinuationHeader(continuationDocumentTitle);
+      y = 21;
+    }
     doc.autoTable({
       startY: y,
-      head: summaryHead,
+      head: [["RESUMEN DE LA VENTA", "MONTO"]],
       body: summaryRows,
-      foot: summaryFoot,
+      foot: [[isCancelled ? "TOTAL ANULADO" : "TOTAL", pdfMoney(finalTotal)]],
       showFoot: "lastPage",
       tableWidth: summaryWidth,
-      margin: { left: summaryX, right: pageWidth - right, bottom: 24 },
+      margin: { left: summaryX, right: pageWidth - right, bottom: 23 },
       theme: "grid",
-      styles: { font: "helvetica", fontSize: 7, cellPadding: 2.2, textColor: [47, 64, 83], lineColor: [229, 235, 242], lineWidth: .15, overflow: "linebreak", valign: "middle" },
-      headStyles: { fillColor: [239, 244, 249], textColor: [36, 54, 75], fontStyle: "bold", fontSize: 6.8 },
-      bodyStyles: { minCellHeight: 5.3 },
-      footStyles: { fillColor: [8, 20, 36], textColor: [245, 249, 255], fontStyle: "bold", fontSize: 8, cellPadding: 2.8 },
-      columnStyles: { 0: { cellWidth: 70, halign: "left" }, 1: { cellWidth: 34, halign: "right", fontStyle: "bold" } },
+      styles: { font: "helvetica", fontSize: 6.6, cellPadding: 2.0, textColor: [47, 64, 83], lineColor: [229, 235, 242], lineWidth: .15, overflow: "linebreak", valign: "middle" },
+      headStyles: { fillColor: [239, 244, 249], textColor: [36, 54, 75], fontStyle: "bold", fontSize: 6.3, cellPadding: 2.2 },
+      bodyStyles: { minCellHeight: 5 },
+      footStyles: { fillColor: [8, 20, 36], textColor: [245, 249, 255], fontStyle: "bold", fontSize: 7.8, cellPadding: 2.6 },
+      columnStyles: { 0: { cellWidth: 73, halign: "left" }, 1: { cellWidth: 35, halign: "right", fontStyle: "bold" } },
       didDrawPage: () => {
-        if (doc.internal.getCurrentPageInfo().pageNumber > 1) {
-          doc.setFillColor(7, 11, 20); doc.rect(0, 0, pageWidth, 13, "F");
-          doc.setTextColor(223, 234, 246); doc.setFont("helvetica", "bold"); doc.setFontSize(7);
-          doc.text(isProforma ? "BYTECH COSTA RICA  ·  PROFORMA COMERCIAL" : "BYTECH COSTA RICA  ·  COMPROBANTE DE VENTA", left, 8.5);
-        }
+        if (doc.internal.getCurrentPageInfo().pageNumber > 1) drawContinuationHeader(continuationDocumentTitle);
       }
     });
-    y = doc.lastAutoTable.finalY + 7;
+    y = doc.lastAutoTable.finalY + 6;
 
     if (isProforma) {
+      ensureSpace(24, continuationDocumentTitle);
+      doc.setFillColor(246, 249, 252);
+      doc.setDrawColor(229, 235, 242);
+      doc.roundedRect(left, y, width, 18, 2, 2, "FD");
       doc.setFont("helvetica", "bold");
-      doc.setFontSize(6.5);
+      doc.setFontSize(6.2);
       doc.setTextColor(117, 135, 155);
-      doc.text("VIGENCIA DE LA COTIZACIÓN", left, y - 1);
+      doc.text("VIGENCIA DE LA COTIZACIÓN", left + 5, y + 6);
       doc.setFont("helvetica", "normal");
-      doc.setFontSize(8);
+      doc.setFontSize(7.5);
       doc.setTextColor(42, 60, 81);
-      doc.text(sale.expires_at ? `Hasta ${sale.expires_at}` : "3 días naturales desde su emisión", left, y + 5);
-      doc.setFontSize(7);
+      doc.text(sale.expires_at ? `Hasta ${sale.expires_at}` : "Máximo 3 días naturales desde su emisión", left + 5, y + 12);
+      doc.setFontSize(6.4);
       doc.setTextColor(125, 91, 97);
-      doc.text("Documento de cotización comercial. No constituye factura ni reserva existencias.", left, y + 12);
+      doc.text("Documento de cotización comercial. No constituye factura ni reserva existencias.", right - 2, y + 12, { align: "right" });
       y += 22;
     } else {
-      const payments = [...(sale.bytech_sale_payments || [])].sort((a, b) => new Date(a.created_at || 0) - new Date(b.created_at || 0));
-      const isApartado = Boolean(sale.was_apartado) || (sale.payment_status || "paid") === "partial" || payments.length > 1;
-      const receivedFromHistory = payments.reduce((sum, payment) => sum + Number(payment.amount || 0), 0);
-      const paid = Number(sale.amount_paid ?? (receivedFromHistory > 0 ? receivedFromHistory : sale.total ?? 0));
-      const balance = Number(sale.balance_due || 0);
+      // La primera página únicamente muestra el método de pago. Abonos y saldos se detallan
+      // exclusivamente en la página siguiente cuando la venta fue registrada como apartado.
+      ensureSpace(18, continuationDocumentTitle);
       doc.setFont("helvetica", "bold");
-      doc.setFontSize(6.5);
+      doc.setFontSize(6.2);
       doc.setTextColor(117, 135, 155);
-      doc.text("MÉTODO DE PAGO", left, y - 1);
+      doc.text("MÉTODO DE PAGO", left, y + 1);
       doc.setFont("helvetica", "normal");
-      doc.setFontSize(8);
+      doc.setFontSize(7.5);
       doc.setTextColor(42, 60, 81);
-      doc.text(String(sale.payment_method || "No especificado"), left, y + 5);
-      if (isApartado || isCancelled) {
-        doc.setFont("helvetica", "bold");
-        doc.setFontSize(6.2);
-        doc.setTextColor(117, 135, 155);
-        doc.text(isCancelled ? "RECIBIDO ANTES DE ANULAR" : "TOTAL ABONADO", left + 66, y - 1);
-        doc.text(isCancelled ? "SALDO ANULADO" : "SALDO PENDIENTE", left + 126, y - 1);
-        doc.setFont("helvetica", "normal");
-        doc.setFontSize(7.8);
-        doc.setTextColor(42, 60, 81);
-        doc.text(pdfMoney(paid), left + 66, y + 5);
-        doc.text(pdfMoney(balance), left + 126, y + 5);
-      }
-      y += 15;
+      doc.text(String(sale.payment_method || "No especificado"), left, y + 6);
+      y += 12;
+    }
 
-      // El detalle de abonos siempre comienza en una página nueva y solo se agrega a apartados.
-      if (isApartado) {
-        doc.addPage();
-        y = 22;
+    // Observaciones y motivo de anulación pertenecen a la primera parte del documento;
+    // nunca se dibujan debajo del cuadro de saldo de la página de pagos.
+    if (!isProforma && isCancelled) {
+      const cancellationText = [
+        sale.cancellation_reason ? `Motivo: ${sale.cancellation_reason}` : "Motivo: Sin motivo indicado",
+        sale.cancelled_at ? `Anulada el: ${fmtDate(sale.cancelled_at)}` : ""
+      ].filter(Boolean).join("\n");
+      drawTextPanel("Anulación de la venta", cancellationText, "danger");
+    }
+    if (sale.notes) drawTextPanel("Observaciones", sale.notes);
+    if (isProforma) {
+      // Observaciones de una proforma también quedan antes del pie de página.
+    }
+
+    if (isApartado) {
+      // Segunda página independiente: resumen de saldos en la parte superior y luego el
+      // historial tabular. No se comparte el cursor Y con las observaciones de la primera página.
+      doc.addPage();
+      drawContinuationHeader("BYTECH COSTA RICA  ·  HISTORIAL DE PAGOS Y ABONOS");
+      let paymentY = 22;
+      doc.setFont("helvetica", "bold");
+      doc.setFontSize(10);
+      doc.setTextColor(28, 47, 71);
+      doc.text("HISTORIAL DE PAGOS Y ABONOS", left, paymentY);
+      doc.setFont("helvetica", "normal");
+      doc.setFontSize(7);
+      doc.setTextColor(118, 136, 158);
+      const paymentSubtitle = `${sale.receipt_number || "Venta"}  ·  ${sale.customer_name || "Consumidor final"}`;
+      const paymentSubtitleLines = doc.splitTextToSize(paymentSubtitle, width);
+      doc.text(paymentSubtitleLines.slice(0, 1), left, paymentY + 6);
+      doc.setDrawColor(220, 229, 238);
+      doc.line(left, paymentY + 9, right, paymentY + 9);
+      paymentY += 16;
+
+      const cardGap = 4;
+      const cardWidth = (width - cardGap * 2) / 3;
+      const balanceCards = [
+        { label: "TOTAL DE LA VENTA", value: pdfMoney(finalTotal), color: [28, 47, 71] },
+        { label: "TOTAL ABONADO", value: pdfMoney(paid), color: [37, 112, 86] },
+        { label: isCancelled ? "SALDO ANULADO" : "SALDO PENDIENTE", value: pdfMoney(balance), color: isCancelled ? [160, 62, 73] : [37, 92, 132] }
+      ];
+      balanceCards.forEach((card, index) => {
+        const x = left + index * (cardWidth + cardGap);
+        doc.setFillColor(246, 249, 252);
+        doc.setDrawColor(229, 235, 242);
+        doc.roundedRect(x, paymentY, cardWidth, 21, 2, 2, "FD");
         doc.setFont("helvetica", "bold");
-        doc.setFontSize(10);
-        doc.setTextColor(28, 47, 71);
-        doc.text("HISTORIAL DE PAGOS Y ABONOS", left, y);
+        doc.setFontSize(5.8);
+        doc.setTextColor(91, 108, 126);
+        doc.text(card.label, x + 4, paymentY + 7);
+        doc.setFontSize(8.2);
+        doc.setTextColor(...card.color);
+        doc.text(card.value, x + 4, paymentY + 15);
+      });
+      paymentY += 29;
+      doc.setFont("helvetica", "bold");
+      doc.setFontSize(7.2);
+      doc.setTextColor(28, 47, 71);
+      doc.text("MOVIMIENTOS REGISTRADOS", left, paymentY);
+      paymentY += 4;
+
+      const paymentRows = payments.length ? payments.map(payment => [
+        fmtDate(payment.created_at),
+        payment.is_initial ? "Abono inicial" : "Abono",
+        payment.payment_method || sale.payment_method || "No especificado",
+        payment.reference || payment.notes || "—",
+        pdfMoney(payment.amount)
+      ]) : (paid > .009 ? [[fmtDate(sale.created_at), "Abono inicial", sale.payment_method || "No especificado", "Registro inicial", pdfMoney(paid)]] : []);
+      doc.autoTable({
+        startY: paymentY,
+        head: [["FECHA", "TIPO", "MÉTODO", "REFERENCIA / OBSERVACIÓN", "MONTO"]],
+        body: paymentRows,
+        theme: "striped",
+        margin: { left, right: pageWidth - right, bottom: 23 },
+        styles: {
+          font: "helvetica", fontSize: 6.8, cellPadding: 2.3,
+          textColor: [47, 64, 83], lineColor: [229, 235, 242], lineWidth: .15,
+          overflow: "linebreak", valign: "middle", minCellHeight: 7
+        },
+        headStyles: { fillColor: [10, 24, 42], textColor: [235, 243, 252], fontStyle: "bold", fontSize: 6.2, cellPadding: 2.5 },
+        alternateRowStyles: { fillColor: [247, 250, 253] },
+        columnStyles: {
+          0: { cellWidth: 31 },
+          1: { cellWidth: 25 },
+          2: { cellWidth: 31 },
+          3: { cellWidth: 67, halign: "left" },
+          4: { cellWidth: 25, halign: "right", fontStyle: "bold" }
+        },
+        didDrawPage: () => drawContinuationHeader("BYTECH COSTA RICA  ·  HISTORIAL DE PAGOS Y ABONOS")
+      });
+      if (!paymentRows.length) {
+        const noPaymentsY = doc.lastAutoTable?.finalY || paymentY;
         doc.setFont("helvetica", "normal");
         doc.setFontSize(7);
         doc.setTextColor(118, 136, 158);
-        doc.text(`${sale.receipt_number || "Venta"} · ${sale.customer_name || "Consumidor final"}`, right, y, { align: "right" });
-        doc.setDrawColor(220, 229, 238);
-        doc.line(left, y + 3, right, y + 3);
-        y += 11;
-        const paymentRows = payments.length ? payments.map(payment => [
-          fmtDate(payment.created_at),
-          payment.is_initial ? "Abono inicial" : "Abono",
-          payment.payment_method || sale.payment_method || "No especificado",
-          payment.reference || payment.notes || "—",
-          pdfMoney(payment.amount)
-        ]) : (paid > 0.009 ? [[fmtDate(sale.created_at), "Abono inicial", sale.payment_method || "No especificado", "Registro inicial", pdfMoney(paid)]] : []);
-        doc.autoTable({
-          startY: y,
-          head: [["FECHA", "TIPO", "MÉTODO", "REFERENCIA / NOTA", "MONTO"]],
-          body: paymentRows,
-          foot: [["", "", "", "TOTAL ABONADO", pdfMoney(paid)]],
-          showFoot: "lastPage",
-          theme: "striped",
-          margin: { left, right: pageWidth - right, bottom: 23 },
-          styles: { font: "helvetica", fontSize: 7, cellPadding: 2.5, textColor: [47, 64, 83], lineColor: [229, 235, 242], lineWidth: .15, overflow: "linebreak", valign: "middle" },
-          headStyles: { fillColor: [10, 24, 42], textColor: [235, 243, 252], fontStyle: "bold", fontSize: 6.5, cellPadding: 2.5 },
-          alternateRowStyles: { fillColor: [247, 250, 253] },
-          footStyles: { fillColor: [239, 244, 249], textColor: [28, 47, 71], fontStyle: "bold" },
-          columnStyles: { 0: { cellWidth: 33 }, 1: { cellWidth: 25 }, 2: { cellWidth: 33 }, 3: { cellWidth: 64 }, 4: { cellWidth: 25, halign: "right", fontStyle: "bold" } },
-          didDrawPage: () => {
-            doc.setFillColor(7, 11, 20); doc.rect(0, 0, pageWidth, 13, "F");
-            doc.setTextColor(223, 234, 246); doc.setFont("helvetica", "bold"); doc.setFontSize(7);
-            doc.text("BYTECH COSTA RICA  ·  HISTORIAL DE PAGOS", left, 8.5);
-          }
-        });
-        y = doc.lastAutoTable.finalY + 9;
-        if (y > pageHeight - 42) {
-          doc.addPage(); y = 22;
-          doc.setFillColor(7, 11, 20); doc.rect(0, 0, pageWidth, 13, "F");
-          doc.setTextColor(223, 234, 246); doc.setFont("helvetica", "bold"); doc.setFontSize(7);
-          doc.text("BYTECH COSTA RICA  ·  RESUMEN DE PAGOS", left, 8.5);
-        }
-        const balanceBoxY = y;
-        doc.setFillColor(246, 249, 252);
-        doc.setDrawColor(229, 235, 242);
-        doc.roundedRect(left, balanceBoxY, width, 18, 2, 2, "FD");
-        doc.setFont("helvetica", "bold");
-        doc.setFontSize(7);
-        doc.setTextColor(91, 108, 126);
-        doc.text("TOTAL DE LA VENTA", left + 5, balanceBoxY + 6);
-        doc.text(isCancelled ? "SALDO ANULADO" : "SALDO PENDIENTE", left + 100, balanceBoxY + 6);
-        doc.setFont("helvetica", "bold");
-        doc.setFontSize(9);
-        doc.setTextColor(28, 47, 71);
-        doc.text(pdfMoney(finalTotal), left + 5, balanceBoxY + 13);
-        doc.setTextColor(isCancelled ? 160 : 37, isCancelled ? 62 : 92, isCancelled ? 73 : 132);
-        doc.text(pdfMoney(balance), left + 100, balanceBoxY + 13);
-      }
-
-    }
-
-    if (isCancelled) {
-      if (y > pageHeight - 48) { doc.addPage(); y = 22; }
-      sectionTitle("Anulación de la venta", "REGISTRO ADMINISTRATIVO");
-      doc.setFillColor(255, 244, 245);
-      doc.setDrawColor(245, 205, 210);
-      const reasonLines = doc.splitTextToSize(String(sale.cancellation_reason || "Sin motivo indicado"), width - 12);
-      const cancelBoxHeight = Math.max(18, reasonLines.length * 4 + 10);
-      doc.roundedRect(left, y - 3, width, cancelBoxHeight, 2, 2, "FD");
-      doc.setFont("helvetica", "bold");
-      doc.setFontSize(6.5);
-      doc.setTextColor(160, 62, 73);
-      doc.text("MOTIVO", left + 6, y + 3);
-      doc.setFont("helvetica", "normal");
-      doc.setFontSize(8);
-      doc.setTextColor(105, 47, 56);
-      doc.text(reasonLines, left + 6, y + 8);
-      y += cancelBoxHeight + 7;
-      if (sale.cancelled_at) {
-        doc.setFont("helvetica", "normal");
-        doc.setFontSize(7);
-        doc.setTextColor(125, 91, 97);
-        doc.text(`Anulada el ${fmtDate(sale.cancelled_at)}`, left, y);
-        y += 7;
+        doc.text("No hay movimientos de pago registrados.", left, noPaymentsY + 7);
       }
     }
 
-    if (sale.notes) {
-      if (y > pageHeight - 42) { doc.addPage(); y = 22; }
-      sectionTitle("Observaciones");
-      doc.setFont("helvetica", "normal");
-      doc.setFontSize(7.5);
-      doc.setTextColor(69, 85, 103);
-      const noteLines = doc.splitTextToSize(String(sale.notes), width);
-      doc.text(noteLines, left, y);
-    }
-
+    // Pie de página discreto: el contacto ya está integrado en la cabecera.
     const totalPages = doc.internal.getNumberOfPages();
     for (let page = 1; page <= totalPages; page += 1) {
       doc.setPage(page);
@@ -928,17 +982,16 @@
       doc.setLineWidth(.25);
       doc.line(left, pageHeight - 17, right, pageHeight - 17);
       doc.setFont("helvetica", "bold");
-      doc.setFontSize(7);
+      doc.setFontSize(6.8);
       doc.setTextColor(54, 75, 98);
-      doc.text(isProforma ? "COTIZACIÓN COMERCIAL · NO ES FACTURA" : (isCancelled ? "REGISTRO DE VENTA ANULADA · BYTECH" : "GRACIAS POR ELEGIR BYTECH"), left, pageHeight - 11);
+      const footerText = isProforma
+        ? "COTIZACIÓN COMERCIAL · NO ES FACTURA"
+        : (isCancelled ? "REGISTRO DE VENTA ANULADA · BYTECH" : "GRACIAS POR ELEGIR BYTECH");
+      doc.text(footerText, left, pageHeight - 10.5);
       doc.setFont("helvetica", "normal");
-      doc.setFontSize(7);
+      doc.setFontSize(6.8);
       doc.setTextColor(83, 103, 125);
-      doc.text("BYTECH  ·  +506 6039 9665", pageWidth / 2, pageHeight - 11, { align: "center" });
-      doc.setFont("helvetica", "bold");
-      doc.setFontSize(7);
-      doc.setTextColor(54, 75, 98);
-      doc.text(`${page} / ${totalPages}`, right, pageHeight - 11, { align: "right" });
+      doc.text(`${page} / ${totalPages}`, right, pageHeight - 10.5, { align: "right" });
     }
     return doc;
   }
@@ -1305,6 +1358,16 @@
     renderReport();
     renderInvoiceList();
     renderApartados();
+  }
+
+  async function refreshCommercialDataAfterSave() {
+    // Primero se actualizan productos y clientes para que los listados dependientes usen datos nuevos.
+    const firstPass = await Promise.allSettled([loadProducts(), loadCustomers()]);
+    const secondPass = await Promise.allSettled([loadReportSales(), loadProformas(), loadCoupons()]);
+    const errors = [...firstPass, ...secondPass]
+      .filter(result => result.status === "rejected")
+      .map(result => result.reason?.message || "No se pudo actualizar uno de los módulos.");
+    return [...new Set(errors)];
   }
 
   // Compatibilidad con botones/atajos de versiones anteriores del panel.
@@ -1799,28 +1862,15 @@ Importante: hay ${fmtMoney(received)} registrados como recibidos. La anulación 
         finalMessage += " No se indicó correo para el cliente.";
       }
 
-      selectedItems = [];
-      activeCoupon = null;
-      activeProformaId = null;
-      activeProformaData = null;
-      editingProformaId = null;
-      $("createProformaBtn").textContent = "Generar proforma PDF";
-      $("saleForm").reset();
-      $("saleCouponStatus").textContent = "Opcional. El cupón no se combina con el descuento adicional general.";
-      $("clearSaleCouponBtn").classList.add("hidden");
-      $("initialPaymentWrap").classList.add("hidden");
-      $("saveSaleBtn").querySelector("span").textContent = "Registrar venta y generar PDF";
-      selectedCustomer = null;
-      clearSaleCustomer();
-      $("saleDiscountValue").value = "0";
-      $("shippingIncluded").checked = false;
-      $("shippingCost").value = "0";
-      $("productSearchQty").value = "1";
-      renderCart();
-      renderSearchResults();
-      updateSummaryFields();
-      await loadProducts();
-      await Promise.all([loadReportSales(), loadCustomers(), loadProformas()]);
+      // El formulario se restablece por completo y se vuelven a consultar los datos persistidos.
+      clearForm();
+      const refreshWarnings = await refreshCommercialDataAfterSave();
+      if (refreshWarnings.length) {
+        operationWarning = true;
+        finalMessage += ` No se pudieron actualizar algunos módulos: ${refreshWarnings.join(" · ")}`;
+      } else {
+        finalMessage += " Formulario limpio y datos actualizados desde Supabase.";
+      }
       setStatus(finalMessage, operationWarning ? "error" : "success");
     } catch (error) {
       console.error(error);
@@ -1922,23 +1972,32 @@ Importante: hay ${fmtMoney(received)} registrados como recibidos. La anulación 
       const result = Array.isArray(data) ? data[0] : data;
       if (!result?.proforma_id || !result?.proforma_number) throw new Error("Supabase no devolvió el número de proforma.");
       savedProformaNumber = result.proforma_number;
-      const { data: proforma, error: fetchError } = await db.from("bytech_proformas")
-        .select("*,bytech_proforma_items(*)").eq("id", result.proforma_id).single();
-      if (fetchError) throw fetchError;
+      let proforma = null;
       try {
-        downloadPdf(proformaPdfData(proforma), { isProforma: true });
-      } catch (pdfError) {
-        pdfFailure = pdfError.message || String(pdfError);
-        console.error(pdfError);
+        const { data: fetchedProforma, error: fetchError } = await db.from("bytech_proformas")
+          .select("*,bytech_proforma_items(*)").eq("id", result.proforma_id).single();
+        if (fetchError) throw fetchError;
+        proforma = fetchedProforma;
+      } catch (fetchError) {
+        pdfFailure = `No se pudo recuperar la cotización para preparar el PDF (${fetchError.message || fetchError})`;
+        console.warn(pdfFailure);
       }
+      if (proforma) {
+        try {
+          downloadPdf(proformaPdfData(proforma), { isProforma: true });
+        } catch (pdfError) {
+          pdfFailure = pdfError.message || String(pdfError);
+          console.error(pdfError);
+        }
+      }
+      // El registro ya existe en Supabase: limpiar aunque la lectura para el PDF falle.
       clearForm();
-      const refreshResults = await Promise.allSettled([loadProducts(), loadCustomers(), loadProformas()]);
-      const failedRefresh = refreshResults.find(item => item.status === "rejected");
+      const refreshWarnings = await refreshCommercialDataAfterSave();
       const actionLabel = editingId ? "actualizada" : "generada";
-      let message = `Proforma ${result.proforma_number} ${actionLabel}. Vigencia máxima: 3 días. Formulario limpio e información actualizada.`;
+      let message = `Proforma ${result.proforma_number} ${actionLabel}. Vigencia máxima: 3 días. Formulario limpio y datos recargados desde Supabase.`;
       if (pdfFailure) message += ` No se pudo generar el PDF automáticamente (${pdfFailure}); descargalo desde el módulo Proformas.`;
-      if (failedRefresh) message += " Algunos datos no se pudieron refrescar; usá Actualizar en el módulo correspondiente.";
-      setStatus(message, failedRefresh || pdfFailure ? "error" : "success");
+      if (refreshWarnings.length) message += ` Algunos datos no se actualizaron: ${refreshWarnings.join(" · ")}`;
+      setStatus(message, refreshWarnings.length || pdfFailure ? "error" : "success");
     } catch (error) {
       console.error("No se pudo guardar la proforma:", error);
       if (savedProformaNumber) {
@@ -2557,6 +2616,8 @@ Importante: hay ${fmtMoney(received)} registrados como recibidos. La anulación 
     addLogoToPdf(doc, left, 17, 54, 22);
     doc.setFont("helvetica", "bold"); doc.setFontSize(7); doc.setTextColor(174, 197, 223);
     doc.text("CUPÓN PROMOCIONAL", right, 22, { align: "right" });
+    doc.setFont("helvetica", "normal"); doc.setFontSize(6.2); doc.setTextColor(158, 190, 222);
+    doc.text("BYTECH STORE  ·  +506 6039 9665", right, 29, { align: "right" });
     doc.setFont("helvetica", "bold"); doc.setFontSize(9); doc.setTextColor(248, 251, 255);
     doc.text(String(coupon.code || "BYTECH"), w / 2, 57, { align: "center" });
     doc.setDrawColor(77, 163, 255); doc.setLineWidth(.65); doc.roundedRect(17, 44, w - 34, 24, 3, 3, "S");
@@ -2599,8 +2660,6 @@ Importante: hay ${fmtMoney(received)} registrados como recibidos. La anulación 
     doc.setDrawColor(52, 76, 105); doc.line(left, 195, right, 195);
     doc.setFont("helvetica", "bold"); doc.setFontSize(6.5); doc.setTextColor(205, 220, 239);
     doc.text("BYTECH STORE  ·  COSTA RICA", w / 2, 201, { align: "center" });
-    doc.setFont("helvetica", "normal"); doc.setFontSize(6); doc.setTextColor(138, 158, 183);
-    doc.text("+506 6039 9665", w / 2, 205, { align: "center" });
     doc.save(`BYTECH-CUPON-${String(coupon.code).replace(/[^A-Z0-9_-]/gi, "-")}.pdf`);
   }
 
