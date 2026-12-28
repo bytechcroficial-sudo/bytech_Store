@@ -10,7 +10,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="css/styles.css?v=20261224-facturacion-oficial">
-  <link rel="stylesheet" href="css/sales-module.css?v=20261228-comercial-v1258">
+  <link rel="stylesheet" href="css/sales-module.css?v=20261228-comercial-v1259">
 </head>
 <body class="sales-module-body">
   <main class="sales-workspace">
@@ -262,14 +262,14 @@
             <button class="sales-primary-button" type="submit">Guardar cupón</button>
           </form>
         </section>
-        <section class="sales-card sales-customers-list-card"><div class="sales-customers-list-heading"><div><strong>Cupones disponibles</strong><small id="couponListSummary">Cargando…</small></div><input id="couponSearch" type="search" placeholder="Buscar código…"></div><div id="couponList" class="sales-report-list"><p class="sales-empty-state">Cargando cupones…</p></div></section>
+        <section class="sales-card sales-customers-list-card"><div class="sales-customers-list-heading"><div><strong>Cupones disponibles</strong><small id="couponListSummary">Cargando…</small></div><div class="sales-coupon-list-tools"><input id="couponSearch" type="search" placeholder="Buscar código…"><button id="exportCouponUsageCsv" class="sales-secondary-button" type="button">Descargar reporte CSV</button></div></div><p class="sales-inline-hint">El reporte incluye cada cupón, su estado, límites, vencimiento y cada cliente que lo utilizó, con la venta asociada.</p><div id="couponList" class="sales-report-list"><p class="sales-empty-state">Cargando cupones…</p></div></section>
       </div>
     </section>
 
     <div id="paymentModal" class="sales-payment-modal hidden" role="dialog" aria-modal="true" aria-labelledby="paymentModalTitle">
       <div class="sales-payment-dialog"><div class="sales-payment-dialog-heading"><div><p class="sales-eyebrow">REGISTRO DE PAGO</p><h2 id="paymentModalTitle">Registrar abono</h2><p id="paymentModalSaleLabel">—</p></div><button id="closePaymentModalBtn" class="sales-secondary-button" type="button" aria-label="Cerrar">✕</button></div>
         <div class="sales-payment-balance"><span>Saldo pendiente</span><strong id="paymentBalanceLabel">₡0</strong></div>
-        <details class="sales-payment-history-details"><summary>Historial de pagos (también incluido en el PDF de la venta)</summary><div id="paymentHistory" class="sales-payment-history"></div></details>
+        <details class="sales-payment-history-details"><summary>Historial de pagos (el detalle se incluye en una segunda página del PDF de apartados)</summary><div id="paymentHistory" class="sales-payment-history"></div></details>
         <form id="paymentForm" class="sales-customer-form"><input id="paymentSaleId" type="hidden"><label class="sales-field"><span>Nuevo abono (₡)</span><input id="paymentAmount" type="number" min="0.01" step="0.01" required></label><label class="sales-field"><span>Método de pago</span><select id="paymentMethodMore"><option>No especificado</option><option>SINPE Móvil</option><option>Transferencia bancaria</option><option>Efectivo</option><option>Tarjeta</option><option>Otro</option></select></label><label class="sales-field"><span>Referencia</span><input id="paymentReference" maxlength="120" placeholder="Número de transferencia, SINPE, etc."></label><label class="sales-field"><span>Notas</span><textarea id="paymentNotes" rows="2" maxlength="500"></textarea></label><div class="sales-customer-form-actions"><button class="sales-primary-button" type="submit">Registrar abono</button><button id="cancelPaymentModalBtn" class="sales-secondary-button" type="button">Cancelar</button></div></form>
       </div>
     </div>
@@ -335,6 +335,6 @@
   <script src="https://cdn.jsdelivr.net/npm/jspdf-autotable@3.8.4/dist/jspdf.plugin.autotable.min.js"></script>
   <script src="js/config.js"></script>
   <script src="js/supabase-client.js"></script>
-  <script src="js/sales-official.js?v=20261228-comercial-v1258"></script>
+  <script src="js/sales-official.js?v=20261228-comercial-v1259"></script>
 </body>
 </html>

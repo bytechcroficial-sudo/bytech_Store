@@ -446,3 +446,15 @@
 .sales-coupon-product-option small{color:#8b9db3;font-size:10px}
 .sales-coupon-product-empty{padding:12px;color:#8b9db3;font-size:12px;text-align:center}
 .sales-field-label{display:block;font-size:12px;font-weight:700;color:#d9e4f2}
+
+/* V12.5.9: historial de facturas más compacto y herramientas de reporte de cupones. */
+.sales-invoices-results-card #salesInvoiceList .sales-report-card{padding:9px 11px;gap:9px;align-items:center;border-radius:9px}
+.sales-invoices-results-card #salesInvoiceList .sales-report-main{gap:2px}
+.sales-invoices-results-card #salesInvoiceList .sales-report-title{gap:6px}
+.sales-invoices-results-card #salesInvoiceList .sales-report-title strong{font-size:9px}
+.sales-invoices-results-card #salesInvoiceList .sales-report-main small{font-size:7.5px;line-height:1.35}
+.sales-invoices-results-card #salesInvoiceList .sales-report-total{font-size:10px;margin-top:1px}
+.sales-invoices-results-card #salesInvoiceList .sales-report-actions button{min-height:27px;padding:0 8px;font-size:7.5px}
+.sales-coupon-list-tools{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.sales-coupon-list-tools input{min-width:170px}
+@media(max-width:560px){.sales-coupon-list-tools{width:100%}.sales-coupon-list-tools input,.sales-coupon-list-tools button{width:100%}}

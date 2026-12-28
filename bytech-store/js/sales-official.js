@@ -26,6 +26,8 @@
   let couponSelectedProductIds = new Set();
   let paymentTarget = null;
   let couponUsageCounts = new Map();
+  let couponRedemptionsCache = [];
+  let couponRedemptionSales = new Map();
 
   const esc = value => String(value ?? "").replace(/[&<>"']/g, char => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[char]);
   const fmtMoney = value => money.format(Number(value) || 0);
@@ -729,8 +731,8 @@
     });
     y = doc.lastAutoTable.finalY + 6;
 
-    // Resumen de venta compacto: se reduce el ancho, el alto de filas y el bloque del total.
-    const summaryWidth = 78;
+    // Resumen tabular: columnas fijas para evitar cruces y desbordes en importes largos.
+    const summaryWidth = 104;
     const summaryX = right - summaryWidth;
     const saleGross = Number(sale.subtotal ?? sale.total ?? 0);
     const productDiscount = Number(sale.product_discount_total || 0);
@@ -738,55 +740,42 @@
     const extraSaleDiscount = Math.max(0, Number(sale.sale_discount_total || 0) - couponDiscount);
     const shippingIncluded = Boolean(sale.shipping_included);
     const shippingCost = shippingIncluded ? Number(sale.shipping_cost || 0) : 0;
-    const summaryRows = [{ label: "Subtotal a precio regular", value: saleGross }];
-    if (productDiscount > 0.009) {
-      summaryRows.push({ label: "Descuentos por artículo y promociones", value: -productDiscount, discount: true });
-    }
-    if (extraSaleDiscount > 0.009) summaryRows.push({ label: "Descuento adicional", value: -extraSaleDiscount, discount: true });
-    if (couponDiscount > 0.009) summaryRows.push({ label: `Cupón ${sale.coupon_code || "promocional"}`, value: -couponDiscount, discount: true });
-    if (shippingIncluded) summaryRows.push({ label: "Envío", value: shippingCost, shipping: true });
     const finalTotal = Number(sale.total || 0);
-    const finalMerchandiseSubtotal = Math.max(0, finalTotal - (shippingIncluded ? shippingCost : 0));
-    summaryRows.push({ label: "Subtotal después de descuentos", value: finalMerchandiseSubtotal, subtotal: true });
-
-    const summaryRowStep = 4.7;
-    const totalBlockHeight = 11;
-    const summaryHeight = 7 + (summaryRows.length * summaryRowStep) + 1.5 + totalBlockHeight + 5;
-    if (y + summaryHeight + 22 > pageHeight - 24) { doc.addPage(); y = 22; }
-    doc.setFillColor(248, 250, 252);
-    doc.setDrawColor(229, 235, 242);
-    doc.roundedRect(summaryX - 2.5, y - 4, summaryWidth + 2.5, summaryHeight, 2, 2, "FD");
-    doc.setFont("helvetica", "bold");
-    doc.setFontSize(6.1);
-    doc.setTextColor(91, 108, 126);
-    doc.text("RESUMEN DE LA VENTA", summaryX + 1.5, y + .5);
-    y += 5.8;
-    summaryRows.forEach(row => {
-      doc.setFont("helvetica", row.subtotal ? "bold" : "normal");
-      doc.setFontSize(6.15);
-      if (row.discount) doc.setTextColor(37, 137, 94);
-      else if (row.subtotal) doc.setTextColor(47, 66, 85);
-      else doc.setTextColor(91, 108, 128);
-      doc.text(row.label, summaryX + 1.5, y);
-      const valueLabel = row.discount ? `- ${pdfMoney(Math.abs(row.value))}` : (row.shipping && row.value <= 0 ? "Gratis" : pdfMoney(row.value));
-      doc.setFont("helvetica", row.subtotal ? "bold" : "normal");
-      doc.setFontSize(6.15);
-      doc.setTextColor(row.discount ? 31 : 47, row.discount ? 130 : 66, row.discount ? 87 : 85);
-      doc.text(valueLabel, right - 1.5, y, { align: "right" });
-      y += summaryRowStep;
+    const finalMerchandiseSubtotal = Math.max(0, finalTotal - shippingCost);
+    const subtotalAfterProductDiscount = Number(sale.subtotal_after_product_discount ?? Math.max(0, saleGross - productDiscount));
+    const summaryRows = [["Subtotal antes de descuentos", pdfMoney(saleGross)]];
+    if (productDiscount > 0.009) summaryRows.push(["Descuentos por producto", `- ${pdfMoney(productDiscount)}`]);
+    summaryRows.push(["Subtotal después de descuentos por producto", pdfMoney(subtotalAfterProductDiscount)]);
+    if (extraSaleDiscount > 0.009) summaryRows.push(["Descuento adicional", `- ${pdfMoney(extraSaleDiscount)}`]);
+    if (couponDiscount > 0.009) summaryRows.push([`Cupón ${sale.coupon_code || "promocional"}`, `- ${pdfMoney(couponDiscount)}`]);
+    summaryRows.push(["Subtotal neto", pdfMoney(finalMerchandiseSubtotal)]);
+    if (shippingIncluded) summaryRows.push(["Envío", shippingCost > 0 ? pdfMoney(shippingCost) : "Gratis"]);
+    const summaryHead = [["RESUMEN DE LA VENTA", "MONTO"]];
+    const summaryFoot = [[isCancelled ? "TOTAL ANULADO" : "TOTAL", pdfMoney(finalTotal)]];
+    if (y + 22 + summaryRows.length * 6 > pageHeight - 24) { doc.addPage(); y = 22; }
+    doc.autoTable({
+      startY: y,
+      head: summaryHead,
+      body: summaryRows,
+      foot: summaryFoot,
+      showFoot: "lastPage",
+      tableWidth: summaryWidth,
+      margin: { left: summaryX, right: pageWidth - right, bottom: 24 },
+      theme: "grid",
+      styles: { font: "helvetica", fontSize: 7, cellPadding: 2.2, textColor: [47, 64, 83], lineColor: [229, 235, 242], lineWidth: .15, overflow: "linebreak", valign: "middle" },
+      headStyles: { fillColor: [239, 244, 249], textColor: [36, 54, 75], fontStyle: "bold", fontSize: 6.8 },
+      bodyStyles: { minCellHeight: 5.3 },
+      footStyles: { fillColor: [8, 20, 36], textColor: [245, 249, 255], fontStyle: "bold", fontSize: 8, cellPadding: 2.8 },
+      columnStyles: { 0: { cellWidth: 70, halign: "left" }, 1: { cellWidth: 34, halign: "right", fontStyle: "bold" } },
+      didDrawPage: () => {
+        if (doc.internal.getCurrentPageInfo().pageNumber > 1) {
+          doc.setFillColor(7, 11, 20); doc.rect(0, 0, pageWidth, 13, "F");
+          doc.setTextColor(223, 234, 246); doc.setFont("helvetica", "bold"); doc.setFontSize(7);
+          doc.text(isProforma ? "BYTECH COSTA RICA  ·  PROFORMA COMERCIAL" : "BYTECH COSTA RICA  ·  COMPROBANTE DE VENTA", left, 8.5);
+        }
+      }
     });
-    y += 1.5;
-    doc.setFillColor(8, 20, 36);
-    doc.roundedRect(summaryX - 2.5, y - 3.5, summaryWidth + 2.5, totalBlockHeight, 1.8, 1.8, "F");
-    doc.setFillColor(77, 163, 255);
-    doc.roundedRect(summaryX - 2.5, y - 3.5, 1.7, totalBlockHeight, .8, .8, "F");
-    doc.setFont("helvetica", "bold");
-    doc.setFontSize(7);
-    doc.setTextColor(183, 202, 225);
-    doc.text(isCancelled ? "TOTAL ANULADO" : "TOTAL", summaryX + 1.5, y + 1.4);
-    doc.setTextColor(143, 201, 255);
-    doc.setFontSize(9.2);
-    doc.text(pdfMoney(sale.total), right - 1.5, y + 1.4, { align: "right" });
+    y = doc.lastAutoTable.finalY + 7;
 
     if (isProforma) {
       doc.setFont("helvetica", "bold");
@@ -803,6 +792,7 @@
       y += 22;
     } else {
       const payments = [...(sale.bytech_sale_payments || [])].sort((a, b) => new Date(a.created_at || 0) - new Date(b.created_at || 0));
+      const isApartado = Boolean(sale.was_apartado) || (sale.payment_status || "paid") === "partial" || payments.length > 1;
       const receivedFromHistory = payments.reduce((sum, payment) => sum + Number(payment.amount || 0), 0);
       const paid = Number(sale.amount_paid ?? (receivedFromHistory > 0 ? receivedFromHistory : sale.total ?? 0));
       const balance = Number(sale.balance_due || 0);
@@ -814,48 +804,85 @@
       doc.setFontSize(8);
       doc.setTextColor(42, 60, 81);
       doc.text(String(sale.payment_method || "No especificado"), left, y + 5);
-      doc.setFont("helvetica", "bold");
-      doc.setFontSize(6.2);
-      doc.setTextColor(117, 135, 155);
-      doc.text(isCancelled ? "RECIBIDO ANTES DE ANULAR" : "TOTAL ABONADO", left + 66, y - 1);
-      doc.text(isCancelled ? "SALDO ANULADO" : "SALDO PENDIENTE", left + 126, y - 1);
-      doc.setFont("helvetica", "normal");
-      doc.setFontSize(7.8);
-      doc.setTextColor(42, 60, 81);
-      doc.text(pdfMoney(paid), left + 66, y + 5);
-      doc.text(pdfMoney(balance), left + 126, y + 5);
-      y += 19;
+      if (isApartado || isCancelled) {
+        doc.setFont("helvetica", "bold");
+        doc.setFontSize(6.2);
+        doc.setTextColor(117, 135, 155);
+        doc.text(isCancelled ? "RECIBIDO ANTES DE ANULAR" : "TOTAL ABONADO", left + 66, y - 1);
+        doc.text(isCancelled ? "SALDO ANULADO" : "SALDO PENDIENTE", left + 126, y - 1);
+        doc.setFont("helvetica", "normal");
+        doc.setFontSize(7.8);
+        doc.setTextColor(42, 60, 81);
+        doc.text(pdfMoney(paid), left + 66, y + 5);
+        doc.text(pdfMoney(balance), left + 126, y + 5);
+      }
+      y += 15;
 
-      const paymentRows = payments.length ? payments.map(payment => [
-        fmtDate(payment.created_at),
-        payment.is_initial ? "Inicial" : "Abono",
-        payment.payment_method || sale.payment_method || "No especificado",
-        payment.reference || payment.notes || "—",
-        pdfMoney(payment.amount)
-      ]) : (paid > 0.009 ? [[fmtDate(sale.created_at), "Pago inicial", sale.payment_method || "No especificado", "Registro de pago", pdfMoney(paid)]] : []);
-      if (paymentRows.length) {
-        if (y > pageHeight - 45) { doc.addPage(); y = 22; }
-        sectionTitle(isCancelled ? "Pagos recibidos antes de la anulación" : "Historial de pagos y abonos", `${paymentRows.length} ${paymentRows.length === 1 ? "movimiento" : "movimientos"}`);
+      // El detalle de abonos siempre comienza en una página nueva y solo se agrega a apartados.
+      if (isApartado) {
+        doc.addPage();
+        y = 22;
+        doc.setFont("helvetica", "bold");
+        doc.setFontSize(10);
+        doc.setTextColor(28, 47, 71);
+        doc.text("HISTORIAL DE PAGOS Y ABONOS", left, y);
+        doc.setFont("helvetica", "normal");
+        doc.setFontSize(7);
+        doc.setTextColor(118, 136, 158);
+        doc.text(`${sale.receipt_number || "Venta"} · ${sale.customer_name || "Consumidor final"}`, right, y, { align: "right" });
+        doc.setDrawColor(220, 229, 238);
+        doc.line(left, y + 3, right, y + 3);
+        y += 11;
+        const paymentRows = payments.length ? payments.map(payment => [
+          fmtDate(payment.created_at),
+          payment.is_initial ? "Abono inicial" : "Abono",
+          payment.payment_method || sale.payment_method || "No especificado",
+          payment.reference || payment.notes || "—",
+          pdfMoney(payment.amount)
+        ]) : (paid > 0.009 ? [[fmtDate(sale.created_at), "Abono inicial", sale.payment_method || "No especificado", "Registro inicial", pdfMoney(paid)]] : []);
         doc.autoTable({
           startY: y,
           head: [["FECHA", "TIPO", "MÉTODO", "REFERENCIA / NOTA", "MONTO"]],
           body: paymentRows,
+          foot: [["", "", "", "TOTAL ABONADO", pdfMoney(paid)]],
+          showFoot: "lastPage",
           theme: "striped",
           margin: { left, right: pageWidth - right, bottom: 23 },
-          styles: { font: "helvetica", fontSize: 6.5, cellPadding: 1.8, textColor: [47, 64, 83], lineColor: [229, 235, 242], lineWidth: .15, overflow: "linebreak", valign: "middle" },
-          headStyles: { fillColor: [10, 24, 42], textColor: [235, 243, 252], fontStyle: "bold", fontSize: 6.1, cellPadding: 2 },
+          styles: { font: "helvetica", fontSize: 7, cellPadding: 2.5, textColor: [47, 64, 83], lineColor: [229, 235, 242], lineWidth: .15, overflow: "linebreak", valign: "middle" },
+          headStyles: { fillColor: [10, 24, 42], textColor: [235, 243, 252], fontStyle: "bold", fontSize: 6.5, cellPadding: 2.5 },
           alternateRowStyles: { fillColor: [247, 250, 253] },
-          columnStyles: { 0: { cellWidth: 35 }, 1: { cellWidth: 20 }, 2: { cellWidth: 36 }, 3: { cellWidth: 55 }, 4: { cellWidth: 34, halign: "right", fontStyle: "bold" } },
+          footStyles: { fillColor: [239, 244, 249], textColor: [28, 47, 71], fontStyle: "bold" },
+          columnStyles: { 0: { cellWidth: 33 }, 1: { cellWidth: 25 }, 2: { cellWidth: 33 }, 3: { cellWidth: 64 }, 4: { cellWidth: 25, halign: "right", fontStyle: "bold" } },
           didDrawPage: () => {
-            if (doc.internal.getCurrentPageInfo().pageNumber > 1) {
-              doc.setFillColor(7, 11, 20); doc.rect(0, 0, pageWidth, 13, "F");
-              doc.setTextColor(223, 234, 246); doc.setFont("helvetica", "bold"); doc.setFontSize(7);
-              doc.text("BYTECH COSTA RICA  ·  COMPROBANTE DE VENTA", left, 8.5);
-            }
+            doc.setFillColor(7, 11, 20); doc.rect(0, 0, pageWidth, 13, "F");
+            doc.setTextColor(223, 234, 246); doc.setFont("helvetica", "bold"); doc.setFontSize(7);
+            doc.text("BYTECH COSTA RICA  ·  HISTORIAL DE PAGOS", left, 8.5);
           }
         });
-        y = doc.lastAutoTable.finalY + 6;
+        y = doc.lastAutoTable.finalY + 9;
+        if (y > pageHeight - 42) {
+          doc.addPage(); y = 22;
+          doc.setFillColor(7, 11, 20); doc.rect(0, 0, pageWidth, 13, "F");
+          doc.setTextColor(223, 234, 246); doc.setFont("helvetica", "bold"); doc.setFontSize(7);
+          doc.text("BYTECH COSTA RICA  ·  RESUMEN DE PAGOS", left, 8.5);
+        }
+        const balanceBoxY = y;
+        doc.setFillColor(246, 249, 252);
+        doc.setDrawColor(229, 235, 242);
+        doc.roundedRect(left, balanceBoxY, width, 18, 2, 2, "FD");
+        doc.setFont("helvetica", "bold");
+        doc.setFontSize(7);
+        doc.setTextColor(91, 108, 126);
+        doc.text("TOTAL DE LA VENTA", left + 5, balanceBoxY + 6);
+        doc.text(isCancelled ? "SALDO ANULADO" : "SALDO PENDIENTE", left + 100, balanceBoxY + 6);
+        doc.setFont("helvetica", "bold");
+        doc.setFontSize(9);
+        doc.setTextColor(28, 47, 71);
+        doc.text(pdfMoney(finalTotal), left + 5, balanceBoxY + 13);
+        doc.setTextColor(isCancelled ? 160 : 37, isCancelled ? 62 : 92, isCancelled ? 73 : 132);
+        doc.text(pdfMoney(balance), left + 100, balanceBoxY + 13);
       }
+
     }
 
     if (isCancelled) {
@@ -2317,13 +2344,50 @@ Importante: hay ${fmtMoney(received)} registrados como recibidos. La anulación 
 
   async function loadCoupons() {
     $("couponList").innerHTML = '<p class="sales-empty-state">Consultando cupones…</p>';
-    const [{ data, error }, { data: redemptions, error: redemptionError }] = await Promise.all([
-      db.from("bytech_coupons").select("*").order("created_at", { ascending: false }).limit(1000),
-      db.from("bytech_coupon_redemptions").select("coupon_id")
+    const [couponResult, redemptionResult] = await Promise.all([
+      (async () => {
+        const rows = [];
+        const pageSize = 1000;
+        let offset = 0;
+        while (true) {
+          const { data: page, error: pageError } = await db.from("bytech_coupons")
+            .select("*").order("created_at", { ascending: false }).range(offset, offset + pageSize - 1);
+          if (pageError) throw pageError;
+          rows.push(...(page || []));
+          if (!page || page.length < pageSize) break;
+          offset += pageSize;
+        }
+        return rows;
+      })(),
+      (async () => {
+        const rows = [];
+        const pageSize = 1000;
+        let offset = 0;
+        while (true) {
+          const { data: page, error: pageError } = await db.from("bytech_coupon_redemptions")
+            .select("id,coupon_id,sale_id,coupon_code,customer_key,customer_name,discount_amount,redeemed_at")
+            .order("redeemed_at", { ascending: false }).range(offset, offset + pageSize - 1);
+          if (pageError) throw pageError;
+          rows.push(...(page || []));
+          if (!page || page.length < pageSize) break;
+          offset += pageSize;
+        }
+        return rows;
+      })()
     ]);
-    if (error) throw error;
-    if (redemptionError) throw redemptionError;
-    couponsCache = data || [];
+    const redemptions = redemptionResult || [];
+    couponsCache = couponResult || [];
+    couponRedemptionsCache = redemptions;
+    couponRedemptionSales = new Map();
+    const saleIds = [...new Set(redemptions.map(row => row.sale_id).filter(Boolean))];
+    for (let i = 0; i < saleIds.length; i += 200) {
+      const batch = saleIds.slice(i, i + 200);
+      const { data: sales, error: salesError } = await db.from("bytech_sales")
+        .select("id,receipt_number,created_at,sale_status,total,cancellation_reason,cancelled_at")
+        .in("id", batch);
+      if (salesError) throw salesError;
+      (sales || []).forEach(sale => couponRedemptionSales.set(sale.id, sale));
+    }
     const customerSelect = $("couponAssignedCustomer");
     if (customerSelect) customerSelect.innerHTML = '<option value="">Seleccioná un cliente</option>' + customersCache.filter(c => c.is_active !== false).map(c => `<option value="${esc(c.id)}">${esc(c.name)}${c.identification ? ` · ${esc(c.identification)}` : ""}</option>`).join("");
     renderCouponProductOptions();
@@ -2344,13 +2408,70 @@ Importante: hay ${fmtMoney(received)} registrados como recibidos. La anulación 
       const value = coupon.discount_type === "percent" ? `${Number(coupon.discount_value)} %` : fmtMoney(coupon.discount_value);
       const used = couponUsageCounts.get(coupon.id) || 0;
       const uses = `${used}/${Number(coupon.usage_limit || 0)} usos totales`;
-      return `<article class="sales-report-card"><div class="sales-report-main"><div class="sales-report-title"><strong>${esc(coupon.code)}</strong><span class="sales-status-tag ${coupon.is_active ? "completed" : "cancelled"}">${coupon.is_active ? "Activo" : "Inactivo"}</span></div>
+      const currentStatus = couponCurrentStatus(coupon);
+      const statusClass = currentStatus === "Activo" ? "completed" : (currentStatus === "Agotado" || currentStatus === "Vencido" || currentStatus === "Inactivo" ? "cancelled" : "pending");
+      return `<article class="sales-report-card"><div class="sales-report-main"><div class="sales-report-title"><strong>${esc(coupon.code)}</strong><span class="sales-status-tag ${statusClass}">${esc(currentStatus)}</span></div>
         <small>Descuento: ${esc(value)} · Compra mínima: ${esc(fmtMoney(coupon.min_purchase_amount))}</small>
         <small>Vigencia: ${esc(coupon.starts_on || "Desde ahora")} – ${esc(coupon.expires_on || "Fecha no definida")} · ${esc(uses)}</small>
         <small>Máximo por cliente: ${Number(coupon.per_customer_limit || 1)} · ${coupon.audience === "individual" ? "Individual" : "Público"}</small>
         <small>Aplicación: ${Array.isArray(coupon.product_ids) && coupon.product_ids.length ? `${coupon.product_ids.length} producto(s) seleccionado(s)` : "Todos los productos"}${coupon.audience === "individual" ? ` · Cliente: ${esc(customersCache.find(c => c.id === coupon.assigned_customer_id)?.name || "Asignado")}` : ""}</small></div>
         <div class="sales-report-actions"><button type="button" data-coupon-action="pdf" data-coupon-id="${esc(coupon.id)}">PDF del cupón</button><button type="button" data-coupon-action="toggle" data-coupon-id="${esc(coupon.id)}">${coupon.is_active ? "Desactivar" : "Activar"}</button></div></article>`;
     }).join("");
+  }
+
+  function couponCurrentStatus(coupon, today = null) {
+    if (!today) {
+      const localDate = costaRicaDateParts(new Date());
+      today = `${localDate.year}-${localDate.month}-${localDate.day}`;
+    }
+    if (!coupon.is_active) return "Inactivo";
+    if (coupon.starts_on && coupon.starts_on > today) return "Programado";
+    if (coupon.expires_on && coupon.expires_on < today) return "Vencido";
+    const used = couponUsageCounts.get(coupon.id) || 0;
+    if (used >= Number(coupon.usage_limit || 0)) return "Agotado";
+    return "Activo";
+  }
+
+  function exportCouponUsageCsv() {
+    const headers = [
+      "codigo_cupon", "estado_cupon", "tipo_descuento", "valor_descuento", "fecha_inicio", "fecha_vencimiento",
+      "usos_registrados", "limite_usos_totales", "limite_por_cliente", "distribucion", "cliente_asignado",
+      "alcance_productos", "estado_uso", "fecha_uso", "cliente_que_uso", "identificador_cliente",
+      "numero_venta", "id_venta", "monto_descuento_crc", "estado_venta", "total_venta_crc", "motivo_anulacion"
+    ];
+    const rows = [];
+    const redemptionsByCoupon = new Map();
+    couponRedemptionsCache.forEach(redemption => {
+      if (!redemptionsByCoupon.has(redemption.coupon_id)) redemptionsByCoupon.set(redemption.coupon_id, []);
+      redemptionsByCoupon.get(redemption.coupon_id).push(redemption);
+    });
+    couponsCache.forEach(coupon => {
+      const uses = redemptionsByCoupon.get(coupon.id) || [];
+      const assignedCustomer = customersCache.find(customer => customer.id === coupon.assigned_customer_id);
+      const base = [
+        coupon.code, couponCurrentStatus(coupon), coupon.discount_type === "percent" ? "Porcentaje" : "Monto fijo",
+        coupon.discount_value, coupon.starts_on || "", coupon.expires_on || "", uses.length,
+        coupon.usage_limit, coupon.per_customer_limit, coupon.audience === "individual" ? "Individual" : "Publico",
+        assignedCustomer?.name || "", Array.isArray(coupon.product_ids) && coupon.product_ids.length ? `${coupon.product_ids.length} productos seleccionados` : "Todos los productos"
+      ];
+      if (!uses.length) {
+        rows.push([...base, "Sin uso registrado", "", "", "", "", "", "", "", "", ""]);
+        return;
+      }
+      uses.forEach(redemption => {
+        const sale = couponRedemptionSales.get(redemption.sale_id);
+        const saleStatus = sale?.sale_status === "cancelled" ? "Venta anulada" : (sale ? "Venta completada" : "Venta no disponible");
+        rows.push([
+          ...base, sale?.sale_status === "cancelled" ? "Usado en venta anulada" : "Usado", redemption.redeemed_at || "",
+          redemption.customer_name || "", redemption.customer_key || "", sale?.receipt_number || "", redemption.sale_id || "",
+          redemption.discount_amount, saleStatus, sale?.total ?? "", sale?.cancellation_reason || ""
+        ]);
+      });
+    });
+    if (!rows.length) return setStatus("No hay cupones para exportar.", "error");
+    const localDate = costaRicaDateParts(new Date());
+    downloadCsv(`Bytech-reporte-cupones-${localDate.year}-${localDate.month}-${localDate.day}.csv`, headers, rows);
+    setStatus(`Reporte de cupones descargado: ${couponsCache.length} cupones y ${couponRedemptionsCache.length} usos registrados.`, "success");
   }
 
   async function submitCouponForm(event) {
@@ -2840,6 +2961,7 @@ Importante: hay ${fmtMoney(received)} registrados como recibidos. La anulación 
   });
   $("clearCouponProducts").addEventListener("click", () => { couponSelectedProductIds.clear(); renderCouponProductOptions(); });
   $("couponSearch").addEventListener("input", renderCoupons);
+  $("exportCouponUsageCsv").addEventListener("click", exportCouponUsageCsv);
   $("couponList").addEventListener("click", handleCouponAction);
   $("refreshCouponsBtn").addEventListener("click", async () => {
     const button = $("refreshCouponsBtn"); setBusy(button, true, "Actualizando…");

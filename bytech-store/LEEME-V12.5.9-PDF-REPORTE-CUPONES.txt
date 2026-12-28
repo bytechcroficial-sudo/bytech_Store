@@ -1,0 +1,42 @@
+BYTECH STORE · ACTUALIZACIÓN V12.5.9
+PDF de venta reorganizado, historial de apartados en segunda página y reporte de cupones
+
+CAMBIOS
+
+1. PDF DE FACTURAS / COMPROBANTES
+- Reorganicé el resumen en una tabla de dos columnas con anchos fijos: concepto e importe. Se evitan los cruces de texto y los importes que se montaban sobre las etiquetas.
+- El resumen ahora muestra subtotal antes de descuentos, descuentos por producto, subtotal después de descuentos por producto, descuento adicional, cupón, subtotal neto, envío y total, según corresponda.
+- Los importes se calculan con los campos de subtotal y descuentos que devuelve la venta, evitando presentar el total como si fuera un subtotal.
+- En ventas normales no se imprime una tabla de abonos que no corresponde.
+- En apartados, el detalle de pagos se presenta en una segunda página independiente, con fecha, tipo de abono, método, referencia/notas, monto y total abonado. El saldo pendiente o anulado queda en un resumen separado.
+- Para registros antiguos de apartados sin filas de pagos detalladas, se muestra el abono inicial a partir del importe abonado almacenado.
+- Se ajustaron anchos de columnas y encabezados repetidos para que el historial no se recorte si ocupa más de una página.
+
+2. LISTADO DE FACTURAS
+- Se redujo el padding y el espacio vertical de las filas en Facturas registradas, sin eliminar datos ni acciones.
+
+3. REPORTE DE CUPONES
+- Se agregó el botón “Descargar reporte CSV” en el módulo Cupones.
+- El archivo contiene una fila por cada uso, incluyendo código, estado actual del cupón, tipo y valor de descuento, fechas de vigencia, límites, modalidad, cliente asignado, cliente que lo utilizó, identificador, fecha de uso, número e ID de venta, descuento aplicado y estado de la venta.
+- Los cupones sin usos también aparecen en el reporte con estado “Sin uso registrado”.
+- El estado actual distingue activo, programado, vencido, agotado e inactivo. Si un uso corresponde a una venta anulada, queda identificado en la exportación.
+- La consulta recupera todos los usos por páginas y consulta las ventas relacionadas por lotes; no se limita a los primeros 1.000 registros.
+- La exportación es CSV UTF-8 compatible con Excel.
+
+INSTALACIÓN
+1. Desplegá el contenido completo de la carpeta bytech-store de este ZIP en Netlify, reemplazando la versión anterior.
+2. No se requiere una migración SQL nueva para V12.5.9. El reporte utiliza las tablas y columnas creadas por las migraciones comerciales V12.5.7 y V12.5.8.
+3. Recargá Facturar y Reportes con Ctrl + Shift + R.
+
+IMPORTANTE
+- Esta versión asume que ya están aplicadas las migraciones comerciales V12.5.7 y V12.5.8. Si todavía no están instaladas, aplicá las migraciones anteriores en orden antes de desplegar.
+- El CSV incluye información comercial y datos de clientes; guardalo y compartilo únicamente con personas autorizadas.
+- No se modifican los registros de ventas, pagos ni redenciones al descargar el reporte.
+
+VALIDACIONES REALIZADAS
+- node --check en todos los archivos JavaScript.
+- Revisión de IDs HTML duplicados y referencias de JavaScript.
+- Prueba de flujo de generación PDF con escenarios simulados: venta normal, apartado pendiente, apartado cancelado y venta con cupón; comprobación de estructura de páginas, tablas y campos.
+- Comprobación de consistencia entre columnas del CSV y valores exportados.
+- Comprobación de integridad del ZIP.
+- No se conectó a Supabase de producción ni se usaron datos reales de ventas; la prueba simulada no sustituye la validación final en el navegador con una venta de prueba.

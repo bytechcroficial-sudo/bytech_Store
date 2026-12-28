@@ -29,3 +29,8 @@ y luego:
   upgrade_comercial_v1258_correcciones_y_edicion.sql
 
 La V12.5.8 añade validez máxima de 3 días y edición real de proformas, límites finitos de cupones, y la función de anulación de ventas y apartados. Luego publicá el contenido completo de bytech-store y recargá Facturar y Reportes con Ctrl + Shift + R.
+
+
+ACTUALIZACIÓN V12.5.9
+
+La V12.5.9 solo modifica el módulo web: reorganiza los PDF, mueve el historial de pagos de apartados a una segunda página, compacta el listado de facturas y agrega la exportación CSV de usos de cupones. No requiere SQL adicional si ya están aplicadas las migraciones V12.5.7 y V12.5.8.
