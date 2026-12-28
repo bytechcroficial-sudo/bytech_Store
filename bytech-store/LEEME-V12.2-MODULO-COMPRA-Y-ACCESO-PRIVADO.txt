@@ -26,3 +26,6 @@ INSTALACIÓN
 VALIDACIÓN REAL
 
 La sintaxis JavaScript y la estructura HTML se revisaron localmente. La lectura/escritura de store_settings debe validarse en el proyecto Supabase conectado después de publicar.
+
+
+Ajuste de interfaz de reportes: se eliminó el texto explicativo redundante del bloque de exportación. Los botones ahora se identifican como Ventas (resumen), Productos vendidos y Catálogo de productos. No cambia la estructura ni el contenido de los CSV.

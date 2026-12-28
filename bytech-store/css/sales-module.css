@@ -215,8 +215,6 @@
 .sales-export-card { display: flex; justify-content: space-between; align-items: center; gap: 18px; margin: 0 0 15px; padding: 18px 20px; }
 .sales-export-copy { min-width: 220px; }
 .sales-export-copy strong { color: #eaf3fb; font: 700 14px "Space Grotesk", sans-serif; }
-.sales-export-copy p { margin: 6px 0 0; color: #91a7bd; font-size: 11px; line-height: 1.6; }
-.sales-export-copy code { color: #72dce9; font: 600 11px ui-monospace, SFMono-Regular, Consolas, monospace; }
 .sales-export-actions { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 8px; }
 .sales-export-actions button { min-height: 40px; padding: 0 13px; font-size: 11px; }
 .sales-kpi-grid { grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; }
