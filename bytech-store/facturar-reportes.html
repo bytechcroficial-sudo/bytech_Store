@@ -5,12 +5,12 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="robots" content="noindex, nofollow, noarchive">
   <meta name="theme-color" content="#070b14">
-  <title>Facturar, Facturas y Reportes | Bytech Costa Rica</title>
+  <title>Gestión Comercial | Bytech Costa Rica</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="css/styles.css?v=20261224-facturacion-oficial">
-  <link rel="stylesheet" href="css/sales-module.css?v=20261228-facturas-v1253">
+  <link rel="stylesheet" href="css/sales-module.css?v=20261228-comercial-v1256">
 </head>
 <body class="sales-module-body">
   <main class="sales-workspace">
@@ -36,6 +36,9 @@
     <nav class="sales-tabs" aria-label="Secciones de facturación">
       <button class="sales-tab is-active" type="button" data-tab="facturar"><span class="sales-tab-icon">＋</span> Facturar</button>
       <button class="sales-tab" type="button" data-tab="facturas"><span class="sales-tab-icon">▣</span> Facturas <span id="invoiceCountBadge" class="sales-tab-count">—</span></button>
+      <button class="sales-tab" type="button" data-tab="proformas"><span class="sales-tab-icon">▤</span> Proformas <span id="proformaCountBadge" class="sales-tab-count">—</span></button>
+      <button class="sales-tab" type="button" data-tab="apartados"><span class="sales-tab-icon">◷</span> Apartados <span id="apartadoCountBadge" class="sales-tab-count">—</span></button>
+      <button class="sales-tab" type="button" data-tab="cupones"><span class="sales-tab-icon">%</span> Cupones</button>
       <button class="sales-tab" type="button" data-tab="reportes"><span class="sales-tab-icon">▤</span> Reportes</button>
       <button class="sales-tab" type="button" data-tab="clientes"><span class="sales-tab-icon">♙</span> Clientes <span id="customersCountBadge" class="sales-tab-count">—</span></button>
     </nav>
@@ -113,11 +116,18 @@
                 <label class="sales-discount-toggle" for="saleDiscountEnabled"><input id="saleDiscountEnabled" type="checkbox"><span><strong>Aplicar descuento adicional</strong><small>Opcional · después de los descuentos individuales por artículo</small></span></label>
                 <div id="saleDiscountFields" class="sales-inline-discount hidden"><select id="saleDiscountType" aria-label="Tipo de descuento"><option value="amount">₡ Monto</option><option value="percent">% Porcentaje</option></select><input id="saleDiscountValue" type="number" min="0" step="0.01" value="0" placeholder="0" aria-label="Valor del descuento"></div>
               </div>
+              <div class="sales-coupon-control">
+                <label class="sales-field" for="saleCouponCode"><span>Cupón promocional</span><input id="saleCouponCode" maxlength="40" autocomplete="off" placeholder="Código del cupón"></label>
+                <button id="applySaleCouponBtn" class="sales-secondary-button" type="button">Aplicar cupón</button>
+                <button id="clearSaleCouponBtn" class="sales-text-button hidden" type="button">Quitar</button>
+                <small id="saleCouponStatus" class="sales-inline-hint">Opcional. El cupón no se combina con el descuento adicional general.</small>
+              </div>
               <div class="sales-price-breakdown" id="salePriceBreakdown">
                 <div class="sales-price-row"><span id="saleGrossSubtotalLabel">Subtotal de productos</span><strong id="saleGrossSubtotal">₡0</strong></div>
                 <div class="sales-price-row discount-row hidden" id="saleProductDiscountRow"><span>Descuentos por artículo y promociones</span><strong id="saleProductDiscount">- ₡0</strong></div>
                 <div class="sales-price-row sales-promo-subtotal-row hidden" id="salePromoSubtotalRow"><span>Subtotal después de descuentos por artículo</span><strong id="salePromoSubtotal">₡0</strong></div>
                 <div class="sales-price-row discount-row hidden" id="saleExtraDiscountRow"><span>Descuento adicional</span><strong id="saleExtraDiscount">- ₡0</strong></div>
+                <div class="sales-price-row discount-row hidden" id="saleCouponDiscountRow"><span>Descuento por cupón</span><strong id="saleCouponDiscount">- ₡0</strong></div>
                 <div class="sales-price-row sales-shipping-line hidden" id="saleShippingRow"><span>Envío</span><strong id="saleShippingAmount">₡0</strong></div>
                 <div class="sales-price-row sales-adjusted-subtotal"><span>Subtotal</span><strong id="saleAdjustedSubtotal">₡0</strong></div>
                 <div class="sales-price-row sales-price-total"><span>Total</span><strong id="saleTotal">₡0</strong></div>
@@ -128,13 +138,15 @@
             <section class="sales-form-block">
               <div class="sales-block-heading"><span class="sales-step">04</span><div><h3>Recibo y pago</h3><p>La operación genera un comprobante comercial interno de Bytech.</p></div></div>
               <div class="sales-fields-grid two">
-                <label class="sales-field"><span>Comprobante</span><input type="text" value="Recibo comercial Bytech" disabled></label>
-                <label class="sales-field"><span>Método de pago</span><select id="paymentMethod"><option value="No especificado">No especificado</option><option value="SINPE Móvil">SINPE Móvil</option><option value="Transferencia bancaria">Transferencia bancaria</option><option value="Efectivo">Efectivo</option><option value="Tarjeta">Tarjeta</option><option value="Otro">Otro</option></select></label>
+                <label class="sales-field"><span>Tipo de operación</span><select id="paymentMode"><option value="full">Venta cancelada por completo</option><option value="partial">Apartado con abono inicial</option></select></label>
+                <label class="sales-field"><span>Método de pago del abono</span><select id="paymentMethod"><option value="No especificado">No especificado</option><option value="SINPE Móvil">SINPE Móvil</option><option value="Transferencia bancaria">Transferencia bancaria</option><option value="Efectivo">Efectivo</option><option value="Tarjeta">Tarjeta</option><option value="Otro">Otro</option></select></label>
               </div>
+              <label id="initialPaymentWrap" class="sales-field hidden"><span>Abono inicial (₡)</span><input id="initialPaymentAmount" type="number" min="0.01" step="0.01" value="1000" placeholder="Monto recibido"><small id="paymentModeHint" class="sales-inline-hint">El producto se reserva al confirmar el apartado y registrar el abono.</small></label>
               <label class="sales-field"><span>Observaciones</span><textarea id="saleNotes" maxlength="1000" rows="3" placeholder="Garantía, entrega, referencia de pago u otra nota…"></textarea></label>
             </section>
 
-            <div class="sales-submit-row">
+            <div class="sales-submit-row sales-submit-row-commercial">
+              <button id="createProformaBtn" class="sales-secondary-button" type="button">Generar proforma PDF</button>
               <button id="saveSaleBtn" class="sales-primary-button" type="submit"><span>Registrar venta y generar PDF</span><b>↗</b></button>
               <button id="clearSaleBtn" class="sales-secondary-button" type="button">Limpiar formulario</button>
             </div>
@@ -217,6 +229,51 @@
       </section>
     </section>
 
+    <section id="proformasPanel" class="sales-tab-panel" aria-labelledby="proformasTitle">
+      <div class="sales-panel-heading"><div><p class="sales-eyebrow">COTIZACIONES COMERCIALES</p><h2 id="proformasTitle">Proformas</h2><p>Las proformas no crean ventas ni rebajan inventario. Al convertir una proforma se registra la venta y se descuentan las existencias.</p></div><button id="refreshProformasBtn" class="sales-secondary-button" type="button">↻ Actualizar</button></div>
+      <section class="sales-card sales-invoices-filter-card"><div class="sales-invoices-filter-heading"><div><strong>Buscar proformas</strong><span>Filtrá por número, cliente o estado.</span></div></div>
+        <form id="proformaFiltersForm" class="sales-invoices-filter-form"><div class="sales-invoices-search-row"><label class="sales-field sales-invoices-search-field"><span>Buscar</span><input id="proformaSearch" type="search" placeholder="Número o nombre del cliente…"></label><label class="sales-field"><span>Estado</span><select id="proformaStatusFilter"><option value="all">Todos</option><option value="pending">Pendientes</option><option value="accepted">Aceptadas</option><option value="rejected">Rechazadas</option><option value="expired">Vencidas</option><option value="converted">Convertidas</option></select></label><button class="sales-primary-button" type="submit">Filtrar</button></div></form>
+      </section>
+      <section class="sales-card sales-invoices-results-card"><div class="sales-invoices-results-heading"><div><strong>Historial de proformas</strong><span id="proformaResultsSummary">Cargando…</span></div></div><div id="proformaList" class="sales-report-list"><p class="sales-empty-state">Cargando proformas…</p></div></section>
+    </section>
+
+    <section id="apartadosPanel" class="sales-tab-panel" aria-labelledby="apartadosTitle">
+      <div class="sales-panel-heading"><div><p class="sales-eyebrow">VENTAS CON SALDO</p><h2 id="apartadosTitle">Apartados y abonos</h2><p>Consultá los apartados abiertos y pagados. Cada abono conserva su propio comprobante. El inventario se reserva al crear el apartado.</p></div><button id="refreshApartadosBtn" class="sales-secondary-button" type="button">↻ Actualizar</button></div>
+      <section class="sales-card sales-invoices-filter-card"><div class="sales-invoices-filter-heading"><div><strong>Buscar apartados</strong><span>Revisá pagos pendientes o ventas ya canceladas.</span></div></div>
+        <form id="apartadoFiltersForm" class="sales-invoices-filter-form"><div class="sales-invoices-search-row"><label class="sales-field sales-invoices-search-field"><span>Buscar</span><input id="apartadoSearch" type="search" placeholder="Número, cliente o contacto…"></label><label class="sales-field"><span>Estado de pago</span><select id="apartadoStatusFilter"><option value="partial">Con saldo pendiente</option><option value="paid">Pagados</option><option value="all">Todos</option></select></label><button class="sales-primary-button" type="submit">Filtrar</button></div></form>
+      </section>
+      <section class="sales-card sales-invoices-results-card"><div class="sales-invoices-results-heading"><div><strong>Historial de apartados</strong><span id="apartadoResultsSummary">Cargando…</span></div></div><div id="apartadoList" class="sales-report-list"><p class="sales-empty-state">Cargando apartados…</p></div></section>
+    </section>
+
+    <section id="cuponesPanel" class="sales-tab-panel" aria-labelledby="cuponesTitle">
+      <div class="sales-panel-heading"><div><p class="sales-eyebrow">PROMOCIONES</p><h2 id="cuponesTitle">Cupones</h2><p>Creá códigos promocionales y controlá su vigencia, monto mínimo y límites de uso.</p></div><button id="refreshCouponsBtn" class="sales-secondary-button" type="button">↻ Actualizar</button></div>
+      <div class="sales-customers-layout">
+        <section class="sales-card sales-coupon-admin-card"><div class="sales-customer-editor-heading"><strong>Crear cupón</strong><small>Los códigos se guardan en mayúsculas.</small></div>
+          <form id="couponForm" class="sales-customer-form">
+            <label class="sales-field"><span>Código</span><input id="couponCode" maxlength="40" required placeholder="BYTECH10"></label>
+            <div class="sales-fields-grid two"><label class="sales-field"><span>Distribución</span><select id="couponAudience"><option value="public">Público</option><option value="individual">Individual (cliente específico)</option></select></label><label class="sales-field"><span>Tipo de descuento</span><select id="couponType"><option value="percent">Porcentaje (%)</option><option value="amount">Monto fijo (₡)</option></select></label></div>
+            <label class="sales-field hidden" id="couponAssignedCustomerWrap"><span>Cliente asignado</span><select id="couponAssignedCustomer"><option value="">Seleccioná un cliente</option></select></label>
+            <div class="sales-fields-grid two"><label class="sales-field"><span>Aplicación</span><select id="couponScope"><option value="all">Todos los productos</option><option value="selected">Productos seleccionados</option></select></label><label class="sales-field"><span>Valor</span><input id="couponValue" type="number" min="0.01" step="0.01" required placeholder="10"></label></div>
+            <label class="sales-field hidden" id="couponProductsWrap"><span>Productos incluidos</span><select id="couponProducts" multiple size="6" aria-describedby="couponProductsHint"></select><small id="couponProductsHint" class="sales-inline-hint">Mantené Ctrl (Windows) o Cmd (Mac) para elegir varios productos.</small></label>
+            <label class="sales-field"><span>Compra mínima (₡)</span><input id="couponMinPurchase" type="number" min="0" step="0.01" value="0"></label>
+            <div class="sales-fields-grid two"><label class="sales-field"><span>Válido desde</span><input id="couponStartsOn" type="date"></label><label class="sales-field"><span>Vence el</span><input id="couponExpiresOn" type="date"></label></div>
+            <div class="sales-fields-grid two"><label class="sales-field"><span>Usos máximos (vacío = ilimitado)</span><input id="couponUsageLimit" type="number" min="1" step="1" placeholder="Ilimitado"></label><label class="sales-field"><span>Usos por cliente</span><input id="couponPerCustomerLimit" type="number" min="1" step="1" value="1"></label></div>
+            <small class="sales-inline-hint">Los cupones individuales solo funcionan para el cliente asignado. Los públicos pueden reclamarse por cualquier cliente. El PDF permite compartir el código y sus condiciones.</small>
+            <button class="sales-primary-button" type="submit">Guardar cupón</button>
+          </form>
+        </section>
+        <section class="sales-card sales-customers-list-card"><div class="sales-customers-list-heading"><div><strong>Cupones disponibles</strong><small id="couponListSummary">Cargando…</small></div><input id="couponSearch" type="search" placeholder="Buscar código…"></div><div id="couponList" class="sales-report-list"><p class="sales-empty-state">Cargando cupones…</p></div></section>
+      </div>
+    </section>
+
+    <div id="paymentModal" class="sales-payment-modal hidden" role="dialog" aria-modal="true" aria-labelledby="paymentModalTitle">
+      <div class="sales-payment-dialog"><div class="sales-payment-dialog-heading"><div><p class="sales-eyebrow">REGISTRO DE PAGO</p><h2 id="paymentModalTitle">Registrar abono</h2><p id="paymentModalSaleLabel">—</p></div><button id="closePaymentModalBtn" class="sales-secondary-button" type="button" aria-label="Cerrar">✕</button></div>
+        <div class="sales-payment-balance"><span>Saldo pendiente</span><strong id="paymentBalanceLabel">₡0</strong></div>
+        <details class="sales-payment-history-details"><summary>Historial de pagos</summary><div id="paymentHistory" class="sales-payment-history"></div></details>
+        <form id="paymentForm" class="sales-customer-form"><input id="paymentSaleId" type="hidden"><label class="sales-field"><span>Nuevo abono (₡)</span><input id="paymentAmount" type="number" min="0.01" step="0.01" required></label><label class="sales-field"><span>Método de pago</span><select id="paymentMethodMore"><option>No especificado</option><option>SINPE Móvil</option><option>Transferencia bancaria</option><option>Efectivo</option><option>Tarjeta</option><option>Otro</option></select></label><label class="sales-field"><span>Referencia</span><input id="paymentReference" maxlength="120" placeholder="Número de transferencia, SINPE, etc."></label><label class="sales-field"><span>Notas</span><textarea id="paymentNotes" rows="2" maxlength="500"></textarea></label><div class="sales-customer-form-actions"><button class="sales-primary-button" type="submit">Registrar abono</button><button id="cancelPaymentModalBtn" class="sales-secondary-button" type="button">Cancelar</button></div></form>
+      </div>
+    </div>
+
     <section id="reportesPanel" class="sales-tab-panel" aria-labelledby="reportesTitle">
       <div class="sales-panel-heading">
         <div><p class="sales-eyebrow">CONTROL Y ANÁLISIS</p><h2 id="reportesTitle">Reportes de ventas</h2><p>Consultá indicadores comerciales y exportá la información de ventas por período.</p></div>
@@ -278,6 +335,6 @@
   <script src="https://cdn.jsdelivr.net/npm/jspdf-autotable@3.8.4/dist/jspdf.plugin.autotable.min.js"></script>
   <script src="js/config.js"></script>
   <script src="js/supabase-client.js"></script>
-  <script src="js/sales-official.js?v=20261228-facturas-v1253"></script>
+  <script src="js/sales-official.js?v=20261228-comercial-v1256"></script>
 </body>
 </html>

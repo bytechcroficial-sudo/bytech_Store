@@ -368,3 +368,69 @@
   .sales-invoices-filter-grid .sales-field:last-child{grid-column:auto;}
   .sales-invoices-results-card .sales-report-card{padding:13px;}
 }
+
+/* BYTECH V12.5.6 · Proformas, apartados, abonos y cupones */
+.sales-coupon-control{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:8px;align-items:end;padding:12px;border:1px solid rgba(128,101,255,.18);border-radius:10px;background:rgba(128,101,255,.045)}
+.sales-coupon-control .sales-field{grid-column:1;}
+.sales-coupon-control .sales-inline-hint{grid-column:1/-1;margin:0;color:#8b9db3;font-size:8px;line-height:1.45}
+.sales-coupon-control .sales-secondary-button{min-height:39px}
+.sales-text-button{border:0;background:transparent;color:#8fc4ff;font:700 9px "DM Sans";cursor:pointer}
+.sales-text-button:hover{color:#fff}
+.sales-coupon-control .hidden{display:none!important}
+.sales-submit-row-commercial{align-items:stretch}
+.sales-submit-row-commercial>*{flex:1 1 190px}
+.sales-coupon-admin-card{padding:20px}
+.sales-coupon-admin-card .sales-customer-form{padding-top:15px}
+.sales-payment-pending{color:#ffd18c!important;font-weight:700}
+.sales-status-tag.pending{color:#ffd18c;background:rgba(245,179,75,.12);border-color:rgba(245,179,75,.2)}
+.sales-payment-modal{position:fixed;z-index:1000;inset:0;display:grid;place-items:center;padding:18px;background:rgba(2,7,14,.78);backdrop-filter:blur(8px)}
+.sales-payment-modal.hidden{display:none}
+.sales-payment-dialog{width:min(570px,100%);max-height:min(90vh,850px);overflow:auto;padding:22px;border:1px solid rgba(145,171,199,.2);border-radius:16px;background:linear-gradient(145deg,#142238,#0b1727);box-shadow:0 30px 90px rgba(0,0,0,.45)}
+.sales-payment-dialog-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:15px;margin-bottom:17px}
+.sales-payment-dialog-heading h2{margin:0;font:700 21px "Space Grotesk"}
+.sales-payment-dialog-heading p:not(.sales-eyebrow){margin:6px 0 0;color:#8ea3b9;font-size:10px}
+.sales-payment-balance{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:15px;border:1px solid rgba(245,179,75,.2);border-radius:10px;background:rgba(245,179,75,.07)}
+.sales-payment-balance span{color:#b8c6d5;font-size:10px;font-weight:700}
+.sales-payment-balance strong{color:#ffd18c;font:700 22px "Space Grotesk"}
+.sales-payment-history-details{margin:14px 0;border-bottom:1px solid var(--sm-line);padding-bottom:12px}
+.sales-payment-history-details summary{color:#b7c8d9;font-size:10px;font-weight:800;cursor:pointer}
+.sales-payment-history{display:grid;gap:8px;margin-top:12px}
+.sales-payment-history-row{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:9px 10px;border:1px solid rgba(145,171,199,.12);border-radius:8px;background:rgba(7,17,29,.45)}
+.sales-payment-history-row>span{display:grid;gap:4px;min-width:0}
+.sales-payment-history-row strong{color:#e1edf8;font-size:9px}
+.sales-payment-history-row small{color:#7e94aa;font-size:8px;overflow-wrap:anywhere}
+.sales-payment-history-row>b{color:#9fd0ff;font-size:10px;white-space:nowrap}
+.sales-payment-dialog .sales-customer-form{gap:12px}
+.sales-payment-dialog .sales-customer-form-actions{display:flex;gap:8px;flex-wrap:wrap}
+.sales-payment-dialog .sales-customer-form-actions>*{flex:1 1 140px}
+.sales-field input:disabled,.sales-field select:disabled{opacity:.6;cursor:not-allowed}
+@media(max-width:760px){
+  .sales-coupon-control{grid-template-columns:minmax(0,1fr) auto}
+  .sales-coupon-control .sales-field{grid-column:1/-1}
+  .sales-coupon-control .sales-inline-hint{grid-column:1/-1}
+  .sales-payment-dialog{padding:17px}
+}
+@media(max-width:480px){
+  .sales-submit-row-commercial{display:grid;grid-template-columns:1fr}
+  .sales-coupon-control{grid-template-columns:1fr 1fr}
+  .sales-coupon-control .sales-field,.sales-coupon-control .sales-inline-hint{grid-column:1/-1}
+  .sales-coupon-control button{width:100%}
+  .sales-payment-modal{padding:9px}
+  .sales-payment-dialog{max-height:95vh;padding:14px}
+  .sales-payment-dialog-heading h2{font-size:18px}
+  .sales-payment-balance strong{font-size:19px}
+}
+
+.sales-payment-download {
+  flex: 0 0 auto;
+  border: 1px solid rgba(145,171,199,.24);
+  border-radius: 7px;
+  padding: 5px 9px;
+  color: #b9d8f8;
+  background: rgba(77,163,255,.08);
+  font: inherit;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.sales-payment-download:hover { border-color: #4da3ff; color: #fff; background: rgba(77,163,255,.16); }

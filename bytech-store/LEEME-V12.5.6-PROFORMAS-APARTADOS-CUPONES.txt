@@ -1,0 +1,76 @@
+BYTECH STORE · ACTUALIZACIÓN V12.5.7
+Proformas, apartados, abonos y cupones
+
+BASE
+Esta actualización parte de V12.5.5 y conserva sus funciones existentes:
+- Módulo separado de Facturas e historial.
+- Reportes y filtros existentes.
+- Botón rápido de Stock en Inventario.
+- Descuentos por artículo.
+- PDF compacto con teléfono comercial +506 6039 9665.
+- Envío y reenvío de comprobantes mediante la función send-receipt.
+
+NUEVAS FUNCIONES
+
+1. PROFORMAS
+- Desde el formulario de Ventas se puede usar "Generar proforma PDF".
+- La cotización se guarda con consecutivo PF-AAAA-000001 y vigencia de 15 días naturales.
+- También aparece en el módulo independiente Proformas para buscarla, descargar el PDF, marcarla aceptada/rechazada y convertirla en venta.
+- Crear una proforma NO registra una venta y NO rebaja inventario.
+- Al convertirla, el sistema valida nuevamente el stock, registra la venta y rebaja existencias.
+- La conversión conserva los precios y descuentos por artículo de la cotización. La conversión desde proforma no combina un cupón ni un descuento general adicional para no alterar el precio cotizado.
+- El PDF indica claramente que es una cotización comercial, no una factura y que no reserva inventario.
+
+2. APARTADOS Y ABONOS
+- En el formulario de ventas se puede elegir "Apartado con abono inicial".
+- El abono debe ser mayor que cero y menor que el total. El sistema registra el saldo pendiente y reserva las unidades rebajando el stock disponible.
+- Se puede registrar cada abono posterior desde el módulo Apartados.
+- Cada pago queda en un historial individual con monto, método, referencia y fecha.
+- Se genera un comprobante PDF por el abono inicial y por cada abono posterior.
+- Cada comprobante de abono puede volver a descargarse desde el historial de pagos del apartado.
+- Cuando el saldo llega a cero, el apartado pasa automáticamente a pagado y permanece en su historial.
+- Para evitar dejar pagos recibidos sin conciliar, la anulación estándar de Facturas no se ofrece para operaciones que se crearon como apartados. Esta versión no incorpora todavía un flujo de devolución/reembolso; si hay que cancelar un apartado con dinero recibido, primero debe definirse y registrarse la devolución por separado.
+
+3. CUPONES
+- Se pueden crear códigos de descuento por porcentaje o monto fijo.
+- Permiten definir compra mínima, fechas de vigencia, usos máximos globales y usos máximos por cliente.
+- Los códigos se guardan en mayúsculas y se pueden activar/desactivar.
+- Distribución pública (cualquier cliente) o individual (asignada a una ficha de cliente).
+- Aplicación a todos los productos o únicamente a productos seleccionados; el descuento se calcula sobre las líneas elegibles.
+- Cada cupón tiene botón para generar un PDF promocional con código, descuento, vigencia, límites y condiciones.
+- Se valida el cupón al aplicarlo y se vuelve a validar en Supabase al registrar la venta.
+- El cupón no se combina con el descuento general adicional de la venta.
+- Los cupones pueden utilizarse en ventas normales y apartados. Para convertir una proforma, se conserva el precio cotizado y no se aplica un cupón nuevo en esa conversión.
+- Los cupones individuales requieren seleccionar la ficha del cliente asignado; no se pueden reclamar desde otra ficha.
+- Los cupones con productos seleccionados descuentan únicamente el importe de esas líneas y la compra mínima se calcula sobre esas líneas elegibles.
+- El límite por cliente usa la ficha, identificación o nombre escrito. En ventas de “Consumidor final” sin identificación, solo puede aplicarse el límite global del cupón. Si se usa solo un nombre escrito, el control depende de que se escriba siempre de la misma manera.
+
+INSTALACIÓN OBLIGATORIA
+
+1. Hacé una copia de seguridad de Supabase antes de modificar la base de datos.
+2. Abrí Supabase > SQL Editor.
+3. Abrí el archivo:
+   supabase/upgrade_comercial_proformas_apartados_cupones_v1257.sql
+4. Ejecutá el contenido completo una sola vez. Esta actualización requiere las migraciones de Bytech ya instaladas, incluida upgrade_descuento_por_articulo.sql.
+5. Si Supabase termina sin error, desplegá en Netlify el contenido completo de la carpeta bytech-store de este ZIP, reemplazando la versión anterior.
+6. Abrí Facturar y Reportes de nuevo. Si el panel quedó abierto mientras se ejecutaba la migración, recargalo para que consulte las nuevas columnas y tablas.
+
+IMPORTANTE
+- Ejecutá primero la migración SQL y después desplegá el sitio. La nueva versión consulta las tablas y columnas agregadas por esta migración.
+- La migración no elimina ventas, clientes, productos ni inventario existentes. Las ventas anteriores se consideran pagadas por su total y se crea un registro histórico de pago para las ventas no anuladas.
+- Proformas y apartados son controles comerciales. No sustituyen la contabilidad completa que Bytech lleva en otro sistema.
+- Los documentos PDF de proforma y abono son comprobantes comerciales internos. Una proforma no es una factura electrónica tributaria.
+- No se requieren cambios a la Edge Function send-receipt ni a sus secretos SMTP para instalar estas funciones.
+
+VALIDACIÓN REALIZADA EN ESTA ENTREGA
+- Comprobación sintáctica de JavaScript con node --check.
+- Lectura del HTML: sin IDs duplicados y sin referencias JS a IDs inexistentes.
+- Revisión estática de la migración y de los flujos de proforma, apartados y cupones.
+- No se ejecutó esta migración en el proyecto Supabase real ni se probó un pago/cotización contra producción. La conexión y el comportamiento real deben verificarse después de ejecutar la migración y desplegar la versión.
+
+CAMBIOS V12.5.7
+- Formulario de cupones: distribución pública/individual, cliente asignado, alcance todos/seleccionados.
+- PDF descargable por cupón desde el listado.
+- Validación transaccional en Supabase para modalidad individual, alcance de productos, compra mínima y cálculo del descuento elegible.
+- En el PDF de factura/comprobante, el teléfono del cliente ahora aparece junto al nombre en la primera fila de datos, no debajo de los demás campos.
+- La validación de inventario al facturar continúa siendo transaccional: la función de venta bloquea las filas de producto y rechaza cantidades superiores al stock disponible, también al convertir proformas.
