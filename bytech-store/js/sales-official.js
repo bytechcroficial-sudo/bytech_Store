@@ -932,21 +932,34 @@
     const to = $("reportTo").value;
     if (from && to && from > to) throw new Error("La fecha inicial no puede ser posterior a la fecha final.");
     const list = $("salesReportList");
-    list.innerHTML = '<p class="sales-empty-state">Consultando ventas guardadas…</p>';
-    let query = db.from("bytech_sales")
-      .select("id,customer_id,receipt_number,created_at,customer_name,customer_identification,customer_email,customer_phone,customer_address,seller_name,seller_identification,seller_contact,payment_method,notes,subtotal,subtotal_after_product_discount,product_discount_total,sale_discount_total,shipping_included,shipping_cost,total,email_sent_at,email_delivery_id,sale_status,cancelled_at,cancelled_by,cancellation_reason,bytech_sale_items(id,product_id,product_code,product_name,product_brand,quantity,unit_price,unit_regular_price,product_discount_total,line_total)")
-      .order("created_at", { ascending: false }).limit(1000);
-    if (from) query = query.gte("created_at", `${from}T00:00:00-06:00`);
-    if (to) {
-      const [year, month, day] = to.split("-").map(Number);
-      const toExclusive = new Date(Date.UTC(year, month - 1, day + 1, 6, 0, 0));
-      query = query.lt("created_at", toExclusive.toISOString());
+    list.innerHTML = '<p class="sales-empty-state">Consultando historial completo de ventas…</p>';
+    const selectFields = "id,customer_id,receipt_number,created_at,customer_name,customer_identification,customer_email,customer_phone,customer_address,seller_name,seller_identification,seller_contact,payment_method,notes,subtotal,subtotal_after_product_discount,product_discount_total,sale_discount_total,shipping_included,shipping_cost,total,email_sent_at,email_delivery_id,sale_status,cancelled_at,cancelled_by,cancellation_reason,bytech_sale_items(id,product_id,product_code,product_name,product_brand,quantity,unit_price,unit_regular_price,product_discount_total,line_total)";
+    const pageSize = 1000;
+    const allRows = [];
+    let offset = 0;
+    reportTruncated = false;
+    while (true) {
+      let query = db.from("bytech_sales")
+        .select(selectFields)
+        .order("created_at", { ascending: false })
+        .order("id", { ascending: false })
+        .range(offset, offset + pageSize - 1);
+      if (from) query = query.gte("created_at", `${from}T00:00:00-06:00`);
+      if (to) {
+        const [year, month, day] = to.split("-").map(Number);
+        const toExclusive = new Date(Date.UTC(year, month - 1, day + 1, 6, 0, 0));
+        query = query.lt("created_at", toExclusive.toISOString());
+      }
+      const { data, error } = await query;
+      if (error) throw error;
+      const page = data || [];
+      allRows.push(...page);
+      if (page.length < pageSize) break;
+      offset += pageSize;
+      if (allRows.length % 5000 === 0) setStatus(`Cargando ventas… ${allRows.length.toLocaleString("es-CR")} registros consultados.`, "");
     }
-    const { data, error } = await query;
-    if (error) throw error;
-    reportSalesAll = data || [];
-    reportTruncated = reportSalesAll.length === 1000;
-    $("reportPeriodLabel").textContent = from && to ? `${from} al ${to}` : from ? `Desde ${from}` : to ? `Hasta ${to}` : "Todos los registros recientes";
+    reportSalesAll = allRows;
+    $("reportPeriodLabel").textContent = from && to ? `${from} al ${to}` : from ? `Desde ${from}` : to ? `Hasta ${to}` : "Todo el historial";
     $("reportCountBadge").textContent = String(reportSalesAll.length);
     renderReport();
   }
@@ -965,14 +978,22 @@
     }).join("");
   }
 
+  function costaRicaDateParts(value) {
+    const parts = new Intl.DateTimeFormat("en-CA", {
+      timeZone: "America/Costa_Rica", year: "numeric", month: "2-digit", day: "2-digit"
+    }).formatToParts(new Date(value));
+    const get = type => parts.find(part => part.type === type)?.value || "00";
+    return { year: get("year"), month: get("month"), day: get("day") };
+  }
+
   function renderReport() {
     const query = $("reportSearch").value.trim().toLocaleLowerCase("es");
     const statusFilter = $("reportStatusFilter").value;
     const filtered = reportSalesAll.filter(sale => {
       const status = sale.sale_status || "completed";
       if (statusFilter !== "all" && status !== statusFilter) return false;
-      const itemsText = (sale.bytech_sale_items || []).map(item => `${item.product_name} ${item.product_code || ""}`).join(" ");
-      const haystack = [sale.receipt_number, sale.customer_name, sale.customer_identification, sale.customer_email, sale.customer_phone, sale.cancellation_reason, itemsText].join(" ").toLocaleLowerCase("es");
+      const itemsText = (sale.bytech_sale_items || []).map(item => `${item.product_name} ${item.product_code || ""} ${item.product_id || ""}`).join(" ");
+      const haystack = [sale.id, sale.receipt_number, sale.customer_name, sale.customer_identification, sale.customer_email, sale.customer_phone, sale.seller_name, sale.cancellation_reason, itemsText].join(" ").toLocaleLowerCase("es");
       return !query || haystack.includes(query);
     });
     const activeSales = reportSalesAll.filter(sale => (sale.sale_status || "completed") === "completed");
@@ -982,8 +1003,14 @@
     const productDiscounts = activeSales.reduce((sum, sale) => sum + Number(sale.product_discount_total || 0), 0);
     const extraDiscounts = activeSales.reduce((sum, sale) => sum + Number(sale.sale_discount_total || 0), 0);
     const allDiscounts = productDiscounts + extraDiscounts;
-    const shippingRevenue = activeSales.reduce((sum, sale) => sum + (sale.shipping_included ? Number(sale.shipping_cost || 0) : 0), 0);
-    const units = activeSales.reduce((sum, sale) => sum + (sale.bytech_sale_items || []).reduce((n, item) => n + Number(item.quantity || 0), 0), 0);
+    const shippingSales = activeSales.filter(sale => sale.shipping_included);
+    const shippingRevenue = shippingSales.reduce((sum, sale) => sum + Number(sale.shipping_cost || 0), 0);
+    const saleItems = activeSales.flatMap(sale => sale.bytech_sale_items || []);
+    const units = saleItems.reduce((sum, item) => sum + Number(item.quantity || 0), 0);
+    const uniqueProducts = new Set(saleItems.map(item => item.product_id || `${item.product_code || ""}:${item.product_name || "Producto"}`));
+    const avgUnits = activeSales.length ? units / activeSales.length : 0;
+    const discountRate = grossSales > 0 ? allDiscounts / grossSales * 100 : 0;
+
     $("kpiSalesCount").textContent = String(activeSales.length);
     $("kpiSalesTotal").textContent = fmtMoney(netRevenue);
     $("kpiGrossTotal").textContent = fmtMoney(grossSales);
@@ -993,6 +1020,10 @@
     $("kpiUnits").textContent = String(units);
     $("kpiCancelledCount").textContent = String(cancelledSales.length);
     $("kpiCancelledTotal").textContent = fmtMoney(cancelledSales.reduce((sum, sale) => sum + Number(sale.total || 0), 0));
+    $("kpiAvgUnits").textContent = avgUnits.toLocaleString("es-CR", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+    $("kpiDiscountRate").textContent = `${discountRate.toLocaleString("es-CR", { maximumFractionDigits: 1 })}%`;
+    $("kpiUniqueProducts").textContent = String(uniqueProducts.size);
+    $("kpiShippingSales").textContent = String(shippingSales.length);
 
     const paymentAmounts = new Map();
     activeSales.forEach(sale => {
@@ -1007,6 +1038,9 @@
 
     const customerPurchases = new Map();
     const productSales = new Map();
+    const brandSales = new Map();
+    const sellerSales = new Map();
+    const dailySales = new Map();
     activeSales.forEach(sale => {
       const normalizedId = normalizeIdentification(sale.customer_identification);
       const nameKey = String(sale.customer_name || "").trim().toLocaleLowerCase("es");
@@ -1015,29 +1049,80 @@
         const customerKey = sale.customer_id || (normalizedId ? `id:${normalizedId}` : `name:${nameKey}`);
         customerPurchases.set(customerKey, (customerPurchases.get(customerKey) || 0) + 1);
       }
+      const sellerName = String(sale.seller_name || "").trim() || "Sin vendedor asignado";
+      const sellerEntry = sellerSales.get(sellerName) || { revenue: 0, sales: 0 };
+      sellerEntry.revenue += Number(sale.total || 0);
+      sellerEntry.sales += 1;
+      sellerSales.set(sellerName, sellerEntry);
+
+      const date = costaRicaDateParts(sale.created_at);
+      const dailyKey = `${date.year}-${date.month}-${date.day}`;
+      const dailyEntry = dailySales.get(dailyKey) || { revenue: 0, sales: 0, date: dailyKey, year: date.year, month: date.month, day: date.day };
+      dailyEntry.revenue += Number(sale.total || 0);
+      dailyEntry.sales += 1;
+      dailySales.set(dailyKey, dailyEntry);
+
       (sale.bytech_sale_items || []).forEach(item => {
         const productKey = item.product_id || `${item.product_code || ""}:${item.product_name || "Producto"}`;
-        const entry = productSales.get(productKey) || { name: item.product_name || "Producto", code: item.product_code || "", units: 0, revenue: 0 };
+        const entry = productSales.get(productKey) || { id: item.product_id || "", name: item.product_name || "Producto", code: item.product_code || "", brand: item.product_brand || "Sin marca", units: 0, revenue: 0 };
         entry.units += Number(item.quantity || 0);
         entry.revenue += Number(item.line_total || 0);
         productSales.set(productKey, entry);
+
+        const brand = String(item.product_brand || "Sin marca").trim() || "Sin marca";
+        const brandEntry = brandSales.get(brand) || { revenue: 0, units: 0 };
+        brandEntry.revenue += Number(item.line_total || 0);
+        brandEntry.units += Number(item.quantity || 0);
+        brandSales.set(brand, brandEntry);
       });
     });
     const uniqueCustomers = customerPurchases.size;
     const repeatCustomers = [...customerPurchases.values()].filter(count => count > 1).length;
-    $("customerBreakdown").innerHTML = breakdownMarkup([["Clientes identificados / registrados", uniqueCustomers], ["Clientes con compras recurrentes", repeatCustomers]], uniqueCustomers || 1);
-    const topProducts = [...productSales.values()].sort((a, b) => b.units - a.units || b.revenue - a.revenue).slice(0, 5);
+    const repeatRate = uniqueCustomers ? repeatCustomers / uniqueCustomers * 100 : 0;
+    $("customerBreakdown").innerHTML = breakdownMarkup([
+      ["Clientes identificados / registrados", uniqueCustomers],
+      ["Clientes con compras recurrentes", repeatCustomers]
+    ], Math.max(uniqueCustomers, 1)) + `<div class="sales-breakdown-row sales-breakdown-text-metric"><span>Tasa de recurrencia</span><strong>${repeatRate.toLocaleString("es-CR", { maximumFractionDigits: 1 })}%</strong><div class="sales-breakdown-bar"><i style="width:${Math.max(0, Math.min(100, repeatRate)).toFixed(1)}%"></i></div></div>`;
+
+    const topProducts = [...productSales.values()].sort((a, b) => b.units - a.units || b.revenue - a.revenue).slice(0, 8);
     if (!topProducts.length) {
       $("topProductsBreakdown").innerHTML = '<span class="sales-breakdown-empty">No hay productos vendidos en este período.</span>';
     } else {
       const maxUnits = Math.max(...topProducts.map(item => item.units), 1);
       $("topProductsBreakdown").innerHTML = topProducts.map(item => `
         <div class="sales-breakdown-row sales-top-product-row">
-          <span>${esc(item.name)}${item.code ? ` · ${esc(item.code)}` : ""}</span>
+          <span>${esc(item.name)}${item.code ? ` · ${esc(item.code)}` : ""}<small class="sales-top-product-id">ID producto: ${esc(item.id || "No conservado en el registro")}</small></span>
           <strong>${item.units} u. · ${esc(fmtMoney(item.revenue))}</strong>
           <div class="sales-breakdown-bar"><i style="width:${Math.max(2, item.units / maxUnits * 100).toFixed(1)}%"></i></div>
         </div>`).join("");
     }
+
+    const topBrands = [...brandSales.entries()].sort((a, b) => b[1].revenue - a[1].revenue).slice(0, 8);
+    $("brandBreakdown").innerHTML = breakdownMarkup(topBrands.map(([name, value]) => [`${name} · ${value.units} unidades`, value.revenue]), netRevenue, fmtMoney);
+    const topSellers = [...sellerSales.entries()].sort((a, b) => b[1].revenue - a[1].revenue).slice(0, 8);
+    $("sellerBreakdown").innerHTML = breakdownMarkup(topSellers.map(([name, value]) => [`${name} · ${value.sales} ventas`, value.revenue]), netRevenue, fmtMoney);
+
+    const reportFrom = $("reportFrom").value;
+    const reportTo = $("reportTo").value;
+    const periodStart = reportFrom || [...dailySales.keys()].sort()[0] || "";
+    const periodEnd = reportTo || [...dailySales.keys()].sort().at(-1) || "";
+    const rangeSpan = periodStart && periodEnd ? (Date.parse(`${periodEnd}T12:00:00-06:00`) - Date.parse(`${periodStart}T12:00:00-06:00`)) / 86400000 : 0;
+    let trendEntries;
+    if (rangeSpan > 45) {
+      const monthly = new Map();
+      [...dailySales.values()].forEach(entry => {
+        const key = `${entry.year}-${entry.month}`;
+        const aggregate = monthly.get(key) || { revenue: 0, sales: 0, label: new Intl.DateTimeFormat("es-CR", { month: "short", year: "numeric", timeZone: "America/Costa_Rica" }).format(new Date(`${entry.date}T12:00:00-06:00`)) };
+        aggregate.revenue += entry.revenue; aggregate.sales += entry.sales; monthly.set(key, aggregate);
+      });
+      trendEntries = [...monthly.entries()].sort((a, b) => a[0].localeCompare(b[0])).map(([, value]) => [value.label, value.revenue]);
+    } else {
+      trendEntries = [...dailySales.entries()].sort((a, b) => a[0].localeCompare(b[0])).map(([key, value]) => {
+        const label = new Intl.DateTimeFormat("es-CR", { day: "numeric", month: "short", timeZone: "America/Costa_Rica" }).format(new Date(`${key}T12:00:00-06:00`));
+        return [`${label} · ${value.sales} ventas`, value.revenue];
+      });
+    }
+    $("salesTrendBreakdown").innerHTML = breakdownMarkup(trendEntries.slice(-14), Math.max(...trendEntries.map(([, value]) => value), 1), fmtMoney);
 
     if (!filtered.length) {
       $("salesReportList").innerHTML = '<p class="sales-empty-state">No hay ventas que coincidan con la búsqueda.</p>';
@@ -1053,21 +1138,20 @@
         const discounts = Number(sale.product_discount_total || 0) + Number(sale.sale_discount_total || 0);
         const discountInfo = discounts > 0.009 ? `<small class="sales-report-discount">Descuentos: ${esc(fmtMoney(discounts))}</small>` : "";
         const shippingInfo = sale.shipping_included ? `<small class="sales-report-shipping">Envío incluido · ${sale.shipping_cost > 0 ? esc(fmtMoney(sale.shipping_cost)) : "Gratis"}</small>` : "";
+        const sellerInfo = sale.seller_name ? `<small>Vendedor: ${esc(sale.seller_name)}</small>` : "";
         return `<article class="sales-report-card ${isCancelled ? "is-cancelled" : ""}">
           <div class="sales-report-main">
             <div class="sales-report-title"><strong>${esc(sale.receipt_number)}</strong><span class="sales-doc-tag">Recibo comercial</span>${statusTag}</div>
             <small>${esc(fmtDate(sale.created_at))} · ${esc(sale.customer_name || "Consumidor final")}${sale.customer_identification ? ` · ID ${esc(sale.customer_identification)}` : ""}</small>
             <small>${itemUnits} ${itemUnits === 1 ? "unidad" : "unidades"} · ${esc(sale.payment_method || "No especificado")} · ${esc(emailTag)}</small>
-            ${discountInfo}
-            ${shippingInfo}
-            ${cancellationInfo}
+            ${sellerInfo}${discountInfo}${shippingInfo}${cancellationInfo}
             <strong class="sales-report-total">${esc(fmtMoney(sale.total))}</strong>
           </div>
           <div class="sales-report-actions"><button type="button" data-report-action="pdf" data-sale-id="${esc(sale.id)}">${isCancelled ? "Descargar PDF anulado" : "Descargar PDF"}</button>${emailButton}${cancelButton}</div>
         </article>`;
       }).join("");
     }
-    $("reportLimitNote").textContent = reportTruncated ? "Se muestran las 1.000 ventas más recientes del período. Reducí el rango de fechas para consultar un período más específico." : `${reportSalesAll.length} ${reportSalesAll.length === 1 ? "registro" : "registros"} en el historial · ${activeSales.length} completadas · ${cancelledSales.length} anuladas.`;
+    $("reportLimitNote").textContent = `${reportSalesAll.length.toLocaleString("es-CR")} ${reportSalesAll.length === 1 ? "registro" : "registros"} en el historial · ${activeSales.length} completadas · ${cancelledSales.length} anuladas. Los indicadores excluyen ventas anuladas.`;
   }
 
   async function handleReportAction(event) {
@@ -1299,27 +1383,95 @@ Se devolverán las unidades al inventario y la operación quedará en el histori
     }
   }
 
-  function exportReportCsv() {
-    const headers = ["Consecutivo", "Fecha", "Estado", "Cliente", "ID", "Correo", "Teléfono", "Método de pago", "Subtotal regular CRC", "Descuento productos CRC", "Descuento adicional CRC", "Envío incluido", "Costo de envío CRC", "Total neto CRC", "Motivo de anulación", "Fecha de anulación"];
-    const rows = reportSalesAll.map(sale => [
-      sale.receipt_number, sale.created_at, sale.sale_status === "cancelled" ? "Anulada" : "Completada",
-      sale.customer_name, sale.customer_identification, sale.customer_email, sale.customer_phone,
-      sale.payment_method, sale.subtotal, sale.product_discount_total, sale.sale_discount_total,
-      sale.shipping_included ? "Sí" : "No", sale.shipping_included ? sale.shipping_cost : 0,
-      sale.total, sale.cancellation_reason || "", sale.cancelled_at || ""
-    ]);
-    const csvCell = value => `"${String(value ?? "").replace(/"/g, '""')}"`;
+  function csvCell(value) {
+    let text = String(value ?? "");
+    if (/^[\s]*[=+@]/.test(text) || /^[\s]*-[0-9]/.test(text)) text = `'${text}`;
+    return `"${text.replace(/"/g, '""')}"`;
+  }
+
+  function downloadCsv(filename, headers, rows) {
     const csv = "\uFEFF" + [headers, ...rows].map(row => row.map(csvCell).join(",")).join("\r\n");
     const blob = new Blob([csv], { type: "text/csv;charset=utf-8" });
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
     link.href = url;
-    link.download = `Bytech-reporte-ventas-${$("reportFrom").value || "inicio"}-${$("reportTo").value || "actual"}.csv`;
+    link.download = filename;
     document.body.appendChild(link);
     link.click();
     link.remove();
-    URL.revokeObjectURL(url);
-    setStatus("Reporte CSV descargado.", "success");
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+
+  function reportFilePeriod() {
+    return `${$("reportFrom").value || "inicio"}-${$("reportTo").value || "actual"}`;
+  }
+
+  function exportSalesHeadersCsv() {
+    if (!reportSalesAll.length) return setStatus("No hay ventas para exportar en el período seleccionado.", "error");
+    const headers = ["sale_id", "receipt_number", "created_at", "sale_status", "customer_id", "customer_name", "customer_identification", "customer_email", "customer_phone", "customer_address", "seller_name", "seller_identification", "seller_contact", "payment_method", "subtotal_regular_crc", "subtotal_after_product_discount_crc", "product_discount_total_crc", "sale_discount_total_crc", "shipping_included", "shipping_cost_crc", "total_crc", "email_sent_at", "cancellation_reason", "cancelled_at"];
+    const rows = reportSalesAll.map(sale => [
+      sale.id, sale.receipt_number, sale.created_at, sale.sale_status || "completed", sale.customer_id,
+      sale.customer_name, sale.customer_identification, sale.customer_email, sale.customer_phone, sale.customer_address,
+      sale.seller_name, sale.seller_identification, sale.seller_contact, sale.payment_method,
+      sale.subtotal, sale.subtotal_after_product_discount, sale.product_discount_total, sale.sale_discount_total,
+      sale.shipping_included ? "true" : "false", sale.shipping_included ? sale.shipping_cost : 0, sale.total,
+      sale.email_sent_at, sale.cancellation_reason, sale.cancelled_at
+    ]);
+    downloadCsv(`Bytech-ventas-cabecera-${reportFilePeriod()}.csv`, headers, rows);
+    setStatus(`CSV de cabecera descargado: ${rows.length.toLocaleString("es-CR")} ventas.`, "success");
+  }
+
+  function exportSalesLinesCsv() {
+    const rows = reportSalesAll.flatMap(sale => (sale.bytech_sale_items || []).map(item => [
+      item.id, sale.id, sale.receipt_number, sale.created_at, sale.sale_status || "completed",
+      item.product_id, item.product_code, item.product_name, item.product_brand, item.quantity,
+      item.unit_price, item.unit_regular_price, Number(item.unit_regular_price || 0) * Number(item.quantity || 0),
+      item.product_discount_total, item.line_total
+    ]));
+    if (!rows.length) return setStatus("No hay líneas de productos para exportar en el período seleccionado.", "error");
+    const headers = ["sale_item_id", "sale_id", "receipt_number", "sale_created_at", "sale_status", "product_id", "product_code", "product_name_snapshot", "product_brand_snapshot", "quantity", "unit_price_crc", "unit_regular_price_crc", "line_gross_regular_crc", "product_discount_total_crc", "line_total_after_product_discount_crc"];
+    downloadCsv(`Bytech-ventas-detalle-productos-${reportFilePeriod()}.csv`, headers, rows);
+    setStatus(`CSV de detalle descargado: ${rows.length.toLocaleString("es-CR")} líneas de productos.`, "success");
+  }
+
+  async function exportProductsCatalogCsv() {
+    const button = $("exportProductsCsv");
+    setBusy(button, true, "Consultando catálogo…");
+    try {
+      const fields = "id,slug,title,brand,brand_id,parent_category,parent_category_id,category,category_id,price,normal_price,discount_price,discount_percentage,stock,status,badge,subtitle,description,image,images,gallery_base,whatsapp_text,features,created_at,updated_at";
+      const pageSize = 1000;
+      const catalog = [];
+      let offset = 0;
+      while (true) {
+        const { data, error } = await db.from("products")
+          .select(fields)
+          .order("id", { ascending: true })
+          .range(offset, offset + pageSize - 1);
+        if (error) throw error;
+        const page = data || [];
+        catalog.push(...page);
+        if (page.length < pageSize) break;
+        offset += pageSize;
+      }
+      if (!catalog.length) throw new Error("No se encontraron productos en el catálogo.");
+      const headers = ["product_id", "slug", "product_name", "brand", "brand_id", "parent_category", "parent_category_id", "category", "category_id", "current_price_crc", "regular_price_crc", "discount_price_crc", "discount_percentage", "stock", "status", "badge", "subtitle", "description", "image", "images_json", "gallery_base", "whatsapp_text", "features_json", "created_at", "updated_at"];
+      const rows = catalog.map(product => [
+        product.id, product.slug, product.title, product.brand, product.brand_id, product.parent_category,
+        product.parent_category_id, product.category, product.category_id, product.price, product.normal_price,
+        product.discount_price, product.discount_percentage, product.stock, product.status, product.badge,
+        product.subtitle, product.description, product.image,
+        JSON.stringify(Array.isArray(product.images) ? product.images : []), product.gallery_base,
+        product.whatsapp_text, JSON.stringify(Array.isArray(product.features) ? product.features : []),
+        product.created_at, product.updated_at
+      ]);
+      downloadCsv(`Bytech-catalogo-productos-${new Date().toISOString().slice(0, 10)}.csv`, headers, rows);
+      setStatus(`Catálogo exportado: ${rows.length.toLocaleString("es-CR")} productos con su ID.`, "success");
+    } catch (error) {
+      console.error(error);
+      setStatus(error.message || "No se pudo exportar el catálogo de productos.", "error");
+    } finally {
+      setBusy(button, false);
+    }
   }
 
   function setDefaultReportDates() {
@@ -1438,7 +1590,9 @@ Se devolverán las unidades al inventario y la operación quedará en el histori
     catch (error) { setStatus(error.message || "No se pudieron actualizar los datos.", "error"); }
     finally { setBusy(button, false); }
   });
-  $("exportReportCsv").addEventListener("click", exportReportCsv);
+  $("exportSalesLinesCsv").addEventListener("click", exportSalesLinesCsv);
+  $("exportSalesHeadersCsv").addEventListener("click", exportSalesHeadersCsv);
+  $("exportProductsCsv").addEventListener("click", exportProductsCatalogCsv);
   window.addEventListener("beforeunload", () => {
     if (logoPreviewObjectUrl) URL.revokeObjectURL(logoPreviewObjectUrl);
   });

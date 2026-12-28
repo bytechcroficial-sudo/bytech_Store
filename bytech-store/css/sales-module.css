@@ -203,3 +203,71 @@
 .sales-summary-assurance div{gap:2px}
 .sales-summary-assurance strong{font-size:8px}
 .sales-summary-assurance small{font-size:7px;line-height:1.35}
+
+/* BYTECH V12 · Legibility and analytics workspace */
+.sales-report-filter { padding: 20px; }
+.sales-filter-title strong { font-size: 13px; }
+.sales-filter-title span { font-size: 11px; }
+.sales-filter-controls { grid-template-columns: minmax(0,1fr) minmax(0,1fr) auto; gap: 12px; }
+.sales-filter-controls .sales-field > span { font-size: 11px; }
+.sales-filter-controls input { min-height: 42px; font-size: 13px; }
+.sales-filter-button { min-height: 42px; padding-right: 18px; padding-left: 18px; font-size: 12px; }
+.sales-export-card { display: flex; justify-content: space-between; align-items: center; gap: 18px; margin: 0 0 15px; padding: 18px 20px; }
+.sales-export-copy { min-width: 220px; }
+.sales-export-copy strong { color: #eaf3fb; font: 700 14px "Space Grotesk", sans-serif; }
+.sales-export-copy p { margin: 6px 0 0; color: #91a7bd; font-size: 11px; line-height: 1.6; }
+.sales-export-copy code { color: #72dce9; font: 600 11px ui-monospace, SFMono-Regular, Consolas, monospace; }
+.sales-export-actions { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 8px; }
+.sales-export-actions button { min-height: 40px; padding: 0 13px; font-size: 11px; }
+.sales-kpi-grid { grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; }
+.sales-kpi { min-height: 122px; padding: 17px; gap: 9px; }
+.sales-kpi > span { font-size: 11px; }
+.sales-kpi > strong { font-size: clamp(19px, 2vw, 25px); }
+.sales-kpi > small { font-size: 10px; line-height: 1.45; }
+.sales-report-breakdowns { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 13px; }
+.sales-breakdown-card { min-width: 0; padding: 18px; }
+.sales-breakdown-heading strong { font-size: 13px; }
+.sales-breakdown-heading small { font-size: 10px; line-height: 1.5; }
+.sales-breakdown-list { gap: 12px; }
+.sales-breakdown-row { gap: 7px 12px; }
+.sales-breakdown-row span { font-size: 11px; line-height: 1.5; overflow-wrap: anywhere; }
+.sales-breakdown-row strong { font-size: 11px; white-space: nowrap; }
+.sales-breakdown-bar { height: 6px; }
+.sales-breakdown-empty { font-size: 11px; }
+.sales-top-product-id { display: block; margin-top: 3px; color: #6f8aa4; font: 9px/1.4 ui-monospace, SFMono-Regular, Consolas, monospace; overflow-wrap: anywhere; }
+.sales-report-list-card { padding: 20px; }
+.sales-report-list-heading > div strong { font-size: 14px; }
+.sales-report-list-heading p { font-size: 11px; line-height: 1.5; }
+.sales-report-list-heading input { min-height: 40px; font-size: 12px; }
+.sales-report-list-filters select { min-height: 40px; font-size: 12px; }
+.sales-report-card { padding: 16px; }
+.sales-report-title strong { font-size: 13px; }
+.sales-doc-tag, .sales-status-tag { font-size: 9px; }
+.sales-report-main small { font-size: 10px; line-height: 1.55; }
+.sales-report-total { font-size: 14px; }
+.sales-report-actions button { min-height: 36px; padding: 0 11px; font-size: 10px; }
+.sales-report-footnote { font-size: 10px; line-height: 1.6; }
+
+@media (max-width: 1100px) {
+  .sales-report-breakdowns { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .sales-export-card { align-items: flex-start; flex-direction: column; }
+  .sales-export-actions { justify-content: flex-start; }
+}
+@media (max-width: 760px) {
+  .sales-report-filter { padding: 15px; }
+  .sales-filter-controls { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .sales-filter-controls .sales-filter-button { grid-column: 1 / -1; }
+  .sales-kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .sales-report-breakdowns { grid-template-columns: 1fr; }
+  .sales-export-card { padding: 16px; }
+  .sales-export-actions { display: grid; grid-template-columns: 1fr; width: 100%; }
+  .sales-export-actions button { width: 100%; }
+  .sales-report-list-card { padding: 15px; }
+  .sales-report-list-heading input { min-height: 42px; font-size: 13px; }
+  .sales-report-list-filters select { width: 100%; min-height: 42px; }
+  .sales-report-actions { justify-content: flex-start; }
+  .sales-report-actions button { min-height: 39px; flex: 1 1 auto; }
+}
+@media (max-width: 390px) {
+  .sales-kpi-grid { grid-template-columns: 1fr; }
+}

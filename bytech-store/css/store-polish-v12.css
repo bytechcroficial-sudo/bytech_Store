@@ -1,0 +1,117 @@
+/* BYTECH V12 · Storefront refinement layer. Kept separate from the legacy stylesheet
+   so future visual tuning is focused and does not require risky global rewrites. */
+:root {
+  --store-cyan: #39d5e8;
+  --store-line: rgba(150, 181, 211, .16);
+  --store-panel: rgba(12, 26, 43, .78);
+}
+
+/* Catalog cards: clearer hierarchy, larger reading sizes, and keyboard feedback. */
+.product-card {
+  border-color: var(--store-line);
+  border-radius: 16px;
+  background: linear-gradient(160deg, rgba(18, 35, 55, .96), rgba(8, 18, 31, .98));
+  box-shadow: 0 12px 32px rgba(0, 0, 0, .13);
+  transition: transform .2s ease, border-color .2s ease, box-shadow .2s ease;
+}
+.product-card:hover,
+.product-card:focus-visible {
+  border-color: rgba(57, 213, 232, .42);
+  box-shadow: 0 17px 38px rgba(0, 0, 0, .2), 0 0 0 1px rgba(57, 213, 232, .08);
+  outline: none;
+  transform: translateY(-2px);
+}
+.product-brand { font-size: 10px; letter-spacing: .09em; }
+.product-title { font-size: 14px; line-height: 1.42; }
+.product-subtitle { font-size: 11px; line-height: 1.55; }
+.product-price { font-size: 17px; }
+.product-price-row { row-gap: 7px; }
+.stock-label { font-size: 10px; font-weight: 700; }
+.add-button { min-height: 41px; border-radius: 10px; font-size: 10px; letter-spacing: .045em; }
+.product-detail-link { font-size: 11px; font-weight: 700; }
+.catalog-toolbar select,
+.catalog-toolbar button,
+.category-toolbar select,
+.category-toolbar button { min-height: 42px; font-size: 12px; }
+.catalog-count { font-size: 11px; }
+
+/* Purchase confidence section: clear and honest information, without invented terms. */
+.purchase-confidence-section { padding-top: 50px; padding-bottom: 58px; }
+.purchase-confidence-heading { align-items: end; margin-bottom: 22px; }
+.purchase-confidence-heading h2 { max-width: 680px; }
+.purchase-confidence-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+.purchase-confidence-card {
+  display: grid;
+  grid-template-columns: 38px minmax(0, 1fr);
+  gap: 12px;
+  min-height: 132px;
+  padding: 18px;
+  border: 1px solid var(--store-line);
+  border-radius: 15px;
+  background: var(--store-panel);
+}
+.purchase-confidence-icon {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border: 1px solid rgba(57, 213, 232, .22);
+  border-radius: 11px;
+  color: var(--store-cyan);
+  background: rgba(57, 213, 232, .08);
+  font-size: 17px;
+  font-weight: 800;
+}
+.purchase-confidence-card h3 { margin: 1px 0 7px; color: #eef6fc; font: 700 14px/1.3 "Space Grotesk", sans-serif; }
+.purchase-confidence-card p { margin: 0; color: #9aafc4; font-size: 12px; line-height: 1.65; }
+.purchase-faq { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-top: 14px; }
+.purchase-faq details { min-width: 0; padding: 14px 16px; border: 1px solid var(--store-line); border-radius: 12px; background: rgba(8, 20, 34, .68); }
+.purchase-faq summary { position: relative; padding-right: 22px; color: #dfeaf4; font-size: 12px; font-weight: 700; cursor: pointer; list-style: none; }
+.purchase-faq summary::-webkit-details-marker { display: none; }
+.purchase-faq summary::after { content: "+"; position: absolute; top: -2px; right: 0; color: var(--store-cyan); font-size: 18px; }
+.purchase-faq details[open] summary::after { content: "−"; }
+.purchase-faq p { margin: 10px 0 0; color: #9aafc4; font-size: 12px; line-height: 1.7; }
+
+/* Product detail: make the purchase decision and product information easier to scan. */
+.detail-title { font-size: clamp(25px, 3vw, 38px); line-height: 1.12; }
+.detail-subtitle { max-width: 64ch; font-size: 14px; line-height: 1.65; }
+.detail-description { font-size: 14px; line-height: 1.8; }
+.detail-feature-card { min-height: 72px; padding: 14px 15px; }
+.detail-feature-copy strong { font-size: 13px; }
+.detail-feature-copy span { font-size: 12px; line-height: 1.6; }
+.detail-payment-note { font-size: 11px; line-height: 1.65; }
+.detail-purchase-guidance { margin-top: 18px; padding: 16px; border: 1px solid var(--store-line); border-radius: 13px; background: rgba(12, 26, 43, .7); }
+.detail-purchase-guidance strong { color: #edf5fc; font-size: 13px; }
+.detail-purchase-guidance p { margin: 7px 0; color: #9aafc4; font-size: 12px; line-height: 1.65; }
+.detail-purchase-guidance a { color: var(--store-cyan); font-size: 12px; font-weight: 700; text-decoration: none; }
+.detail-purchase-guidance a:hover { text-decoration: underline; }
+
+/* Better tap targets and comfortable reading on narrow screens. */
+@media (max-width: 1050px) {
+  .purchase-confidence-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 700px) {
+  .purchase-confidence-section { padding-top: 34px; padding-bottom: 38px; }
+  .purchase-confidence-heading { align-items: flex-start; gap: 10px; }
+  .purchase-confidence-heading .home-section-link { align-self: flex-start; font-size: 11px; }
+  .purchase-confidence-grid { grid-template-columns: 1fr; gap: 9px; }
+  .purchase-confidence-card { min-height: 0; padding: 15px; }
+  .purchase-confidence-card h3 { font-size: 13px; }
+  .purchase-confidence-card p { font-size: 12px; }
+  .purchase-faq { grid-template-columns: 1fr; gap: 8px; margin-top: 10px; }
+  .purchase-faq details { padding: 13px 14px; }
+  .purchase-faq summary, .purchase-faq p { font-size: 12px; }
+  .product-title { font-size: 12px; }
+  .product-subtitle { font-size: 10px; }
+  .product-price { font-size: 15px; }
+  .add-button { min-height: 39px; font-size: 9px; }
+  .catalog-toolbar select, .catalog-toolbar button { min-height: 41px; }
+  .detail-title { font-size: clamp(24px, 7vw, 32px); }
+  .detail-subtitle { font-size: 13px; }
+  .detail-description { font-size: 13px; }
+  .detail-purchase-guidance p { font-size: 12px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .product-card { transition: none; }
+  .product-card:hover, .product-card:focus-visible { transform: none; }
+}

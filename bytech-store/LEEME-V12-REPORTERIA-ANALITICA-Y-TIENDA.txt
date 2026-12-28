@@ -1,0 +1,105 @@
+BYTECH COSTA RICA — V12
+TIENDA REFINADA, REPORTERÍA ANALÍTICA Y EXPORTACIONES RELACIONABLES
+====================================================================
+
+NOVEDADES DE LA TIENDA
+----------------------
+- Se agregó una sección de información de compra con disponibilidad, envíos, métodos de
+  pago, garantía y cambios.
+- Se incorporaron preguntas frecuentes para que el cliente conozca qué debe confirmar
+  antes de comprar.
+- Se mejoró la jerarquía visual de las tarjetas del catálogo y el tamaño de lectura.
+- Se reforzó la presentación de las fichas de producto, especificaciones y guía de compra.
+- Se agregó una capa CSS independiente (store-polish-v12.css) para futuras mejoras
+  visuales sin reescribir la hoja histórica principal.
+- La información de envíos, formas de pago, garantía y cambios se redactó como condiciones
+  que se deben confirmar con Bytech. No se inventaron plazos, tarifas ni coberturas.
+
+REPORTERÍA AMPLIADA
+-------------------
+- Las ventas ahora se consultan por páginas de 1.000 registros hasta completar el período;
+  ya no se limita silenciosamente el reporte a las primeras 1.000 ventas.
+- Se mantienen ingresos netos, ventas a precio regular, descuentos, envíos, ticket promedio,
+  unidades vendidas y anulaciones.
+- Nuevos indicadores: unidades promedio por venta, tasa de descuento sobre el subtotal
+  regular, cantidad de productos distintos vendidos y ventas con envío.
+- Nuevos desgloses: ingresos por marca, ventas por vendedor y tendencia de ingresos por día
+  o por mes según la amplitud del período.
+- Los productos más vendidos muestran su product_id cuando está disponible.
+- La búsqueda del historial ahora también acepta el ID de venta y el product_id.
+- Los indicadores de ingresos y productos vendidos excluyen las ventas anuladas. Los CSV
+  conservan el campo sale_status para que el analista pueda filtrarlas o conciliarlas.
+
+EXPORTACIONES CSV
+-----------------
+El panel Reportes incluye tres exportaciones separadas para modelar datos en Excel o Power BI:
+
+1. VENTAS-CABECERA
+   - Una fila por venta.
+   - sale_id identifica la venta.
+   - Incluye recibo, fecha, estado, cliente, vendedor, forma de pago, subtotal, descuentos,
+     envío, total y datos de anulación.
+
+2. VENTAS-DETALLE-PRODUCTOS
+   - Una fila por producto de cada venta.
+   - sale_item_id identifica la línea.
+   - sale_id relaciona la línea con la cabecera de venta.
+   - product_id relaciona la línea con el catálogo.
+   - Incluye código, nombre y marca guardados en la venta, cantidad, precio vigente,
+     precio regular, subtotal regular de línea, descuento del producto e importe de línea.
+
+3. CATALOGO-PRODUCTOS
+   - Una fila por producto, incluidos los productos inactivos.
+   - product_id corresponde al ID de products.id y coincide con product_id en el detalle.
+   - Incluye slug, nombre, marca, IDs de marca/categoría, categorías, precios actuales,
+     descuento, existencias, estado, descripción, imágenes, características y fechas.
+
+RELACIONES RECOMENDADAS
+-----------------------
+- VentasCabecera[sale_id] 1 → * VentasDetalle[sale_id]
+- CatalogoProductos[product_id] 1 → * VentasDetalle[product_id]
+
+IMPORTANTE SOBRE LOS DESCUENTOS
+-------------------------------
+El descuento adicional de toda la venta se conserva en la cabecera y no se distribuye
+artificialmente entre los productos. Por eso, line_total_crc refleja el valor de la línea
+luego del descuento propio del producto, pero antes del descuento global de la venta.
+Para analizar el total final de la transacción, usá total_crc en la cabecera. No sumés el
+total de cabecera por cada línea, porque se duplicaría.
+
+El catálogo exporta los precios y existencias ACTUALES. Para los precios históricos de la
+venta, usá unit_price_crc y unit_regular_price_crc del detalle; estos son los valores
+conservados al momento de vender.
+
+El sistema no almacena costo de adquisición por producto, por lo que no calcula utilidad
+bruta, margen ni rentabilidad real. No se deben inferir esos indicadores a partir del precio
+de venta.
+
+PROTECCIÓN DE product_id HISTÓRICO
+----------------------------------
+- Si el producto ya tiene una línea de venta, Administración lo archiva como inactivo en
+  lugar de borrarlo físicamente.
+- La migración SQL cambia la relación product_id para impedir el borrado de productos que
+  todavía estén relacionados con ventas.
+- Los productos sin ventas asociadas aún pueden eliminarse.
+- Si un producto fue eliminado antes de instalar V12, Supabase pudo haber puesto su
+  product_id histórico en NULL; ese vínculo antiguo no se puede reconstruir de forma
+  confiable. En el CSV quedará vacío y se conservarán el código/nombre guardados en la venta.
+
+INSTALACIÓN / ACTUALIZACIÓN
+---------------------------
+1. Hacé un respaldo de tu proyecto Supabase.
+2. En Supabase > SQL Editor, ejecutá SOLO el nuevo archivo:
+   supabase/upgrade_reporting_product_relationship.sql
+3. Publicá el contenido completo de la carpeta bytech-store en Netlify, reemplazando la
+   versión anterior.
+4. Recargá la tienda y el panel con Ctrl + Shift + R.
+5. En Facturar y Reportes, verificá que carguen los registros. Seleccioná un período y
+   descargá los tres CSV.
+6. En Excel o Power BI, relacioná las tablas usando las claves indicadas arriba.
+7. Probá eliminar un producto que tenga ventas: debe ofrecer archivarlo como inactivo.
+   Probá eliminar un producto sin ventas: debe seguir permitiendo el borrado físico.
+
+No se requiere modificar la RPC de facturación ni volver a ejecutar las migraciones anteriores.
+La consulta real contra tu Supabase, la prueba de la nueva FK y la publicación final en Netlify
+requieren ejecutarse en tus cuentas; no se hicieron desde este entorno.

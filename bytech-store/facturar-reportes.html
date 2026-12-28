@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="css/styles.css?v=20261224-facturacion-oficial">
-  <link rel="stylesheet" href="css/sales-module.css?v=20261228-orden-stock-logo">
+  <link rel="stylesheet" href="css/sales-module.css?v=20261228-orden-stock-logo-v12">
 </head>
 <body class="sales-module-body">
   <main class="sales-workspace">
@@ -194,7 +194,15 @@
           <label class="sales-field"><span>Desde</span><input id="reportFrom" type="date"></label>
           <label class="sales-field"><span>Hasta</span><input id="reportTo" type="date"></label>
           <button id="applyReportFilters" class="sales-primary-button sales-filter-button" type="button">Aplicar filtros</button>
-          <button id="exportReportCsv" class="sales-secondary-button" type="button">Exportar CSV</button>
+        </div>
+      </section>
+
+      <section class="sales-card sales-export-card" aria-labelledby="salesExportTitle">
+        <div class="sales-export-copy"><strong id="salesExportTitle">Exportaciones para análisis</strong><p>Descargá tablas separadas y relacioná las ventas por <code>sale_id</code> y los productos por <code>product_id</code>.</p></div>
+        <div class="sales-export-actions">
+          <button id="exportSalesHeadersCsv" class="sales-secondary-button" type="button"><span aria-hidden="true">↧</span> Ventas · cabecera</button>
+          <button id="exportSalesLinesCsv" class="sales-primary-button" type="button"><span aria-hidden="true">↧</span> Ventas · detalle por producto</button>
+          <button id="exportProductsCsv" class="sales-secondary-button" type="button"><span aria-hidden="true">↧</span> Catálogo de productos</button>
         </div>
       </section>
 
@@ -207,6 +215,10 @@
         <article class="sales-card sales-kpi"><span>Promedio por venta</span><strong id="kpiAverage">₡0</strong><small>Ticket promedio neto</small></article>
         <article class="sales-card sales-kpi"><span>Unidades vendidas</span><strong id="kpiUnits">0</strong><small>Productos de ventas completadas</small></article>
         <article class="sales-card sales-kpi sales-kpi-cancelled"><span>Ventas anuladas</span><strong id="kpiCancelledCount">0</strong><small>Importe anulado: <b id="kpiCancelledTotal">₡0</b></small></article>
+        <article class="sales-card sales-kpi"><span>Unidades por venta</span><strong id="kpiAvgUnits">0</strong><small>Promedio de unidades por recibo</small></article>
+        <article class="sales-card sales-kpi"><span>Descuento sobre subtotal</span><strong id="kpiDiscountRate">0%</strong><small>Descuentos / ventas a precio regular</small></article>
+        <article class="sales-card sales-kpi"><span>Productos distintos</span><strong id="kpiUniqueProducts">0</strong><small>Productos con ventas en el período</small></article>
+        <article class="sales-card sales-kpi"><span>Ventas con envío</span><strong id="kpiShippingSales">0</strong><small>Operaciones con envío incluido</small></article>
       </div>
 
       <div class="sales-report-breakdowns">
@@ -214,11 +226,14 @@
         <section class="sales-card sales-breakdown-card"><div class="sales-breakdown-heading"><strong>Ingresos por método de pago</strong><small>Montos netos recibidos por método</small></div><div id="paymentBreakdown" class="sales-breakdown-list"></div></section>
         <section class="sales-card sales-breakdown-card"><div class="sales-breakdown-heading"><strong>Descuentos del período</strong><small>Desglose de promociones y descuentos adicionales</small></div><div id="discountBreakdown" class="sales-breakdown-list"></div></section>
         <section class="sales-card sales-breakdown-card"><div class="sales-breakdown-heading"><strong>Clientes</strong><small>Frecuencia de compra en el período</small></div><div id="customerBreakdown" class="sales-breakdown-list"></div></section>
-        <section class="sales-card sales-breakdown-card"><div class="sales-breakdown-heading"><strong>Productos más vendidos</strong><small>Top 5 por unidades · importe de líneas antes del descuento global</small></div><div id="topProductsBreakdown" class="sales-breakdown-list"></div></section>
+        <section class="sales-card sales-breakdown-card"><div class="sales-breakdown-heading"><strong>Productos más vendidos</strong><small>Top 8 por unidades · se muestra el ID para relacionarlo con el catálogo</small></div><div id="topProductsBreakdown" class="sales-breakdown-list"></div></section>
+        <section class="sales-card sales-breakdown-card"><div class="sales-breakdown-heading"><strong>Ingresos por marca</strong><small>Importe de las líneas vendidas, sin distribuir el descuento global</small></div><div id="brandBreakdown" class="sales-breakdown-list"></div></section>
+        <section class="sales-card sales-breakdown-card"><div class="sales-breakdown-heading"><strong>Ventas por vendedor</strong><small>Ingresos netos y cantidad de ventas por vendedor</small></div><div id="sellerBreakdown" class="sales-breakdown-list"></div></section>
+        <section class="sales-card sales-breakdown-card"><div class="sales-breakdown-heading"><strong>Tendencia de ingresos</strong><small>Por día o por mes según el período consultado · ventas completadas</small></div><div id="salesTrendBreakdown" class="sales-breakdown-list"></div></section>
       </div>
 
       <section class="sales-card sales-report-list-card">
-        <div class="sales-report-list-heading"><div><strong>Registro de operaciones</strong><p>Historial administrativo con acceso a cada comprobante.</p></div><div class="sales-report-list-filters"><select id="reportStatusFilter" aria-label="Filtrar por estado"><option value="all">Todas las ventas</option><option value="completed">Completadas</option><option value="cancelled">Anuladas</option></select><input id="reportSearch" type="search" placeholder="Buscar recibo, cliente o correo…" aria-label="Buscar ventas"></div></div>
+        <div class="sales-report-list-heading"><div><strong>Registro de operaciones</strong><p>Historial administrativo con acceso a cada comprobante.</p></div><div class="sales-report-list-filters"><select id="reportStatusFilter" aria-label="Filtrar por estado"><option value="all">Todas las ventas</option><option value="completed">Completadas</option><option value="cancelled">Anuladas</option></select><input id="reportSearch" type="search" placeholder="Recibo, ID de venta, producto, ID de producto, cliente o vendedor…" aria-label="Buscar ventas por recibo, producto, cliente, ID o vendedor"></div></div>
         <div id="salesReportList" class="sales-report-list"><p class="sales-empty-state">Cargando registros...</p></div>
         <p id="reportLimitNote" class="sales-report-footnote"></p>
       </section>
@@ -233,6 +248,6 @@
   <script src="https://cdn.jsdelivr.net/npm/jspdf-autotable@3.8.4/dist/jspdf.plugin.autotable.min.js"></script>
   <script src="js/config.js"></script>
   <script src="js/supabase-client.js"></script>
-  <script src="js/sales-official.js?v=20261228-orden-stock-logo"></script>
+  <script src="js/sales-official.js?v=20261228-ventas-detalle-catalogo-v12"></script>
 </body>
 </html>

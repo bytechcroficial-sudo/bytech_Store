@@ -938,8 +938,24 @@
   }
 
   async function deleteProduct(id, title) {
-    if (!confirm(`¿Eliminar definitivamente “${title}”?`)) return;
     try {
+      // Conservar la clave histórica de cualquier línea de venta. Los productos
+      // vendidos se archivan; solo se permite el borrado físico si no hay ventas.
+      const { data: history, error: historyError } = await db.from("bytech_sale_items")
+        .select("id").eq("product_id", id).limit(1).maybeSingle();
+      if (historyError) throw historyError;
+
+      if (history) {
+        if (!confirm(`“${title}” tiene ventas registradas. Para conservar el vínculo histórico product_id, se marcará como INACTIVO y dejará de aparecer en la tienda. ¿Continuar?`)) return;
+        const { error } = await db.from("products").update({ status: "inactive" }).eq("id", id);
+        if (error) throw error;
+        if (editingId === id) await clearForm();
+        await loadProducts();
+        status("formStatus", "Producto archivado. Sus ventas históricas conservan el ID de producto.", "success");
+        return;
+      }
+
+      if (!confirm(`¿Eliminar definitivamente “${title}”? Este producto todavía no tiene ventas asociadas.`)) return;
       const { error } = await db.from("products").delete().eq("id", id);
       if (error) throw error;
       if (editingId === id) await clearForm();
