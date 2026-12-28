@@ -57,9 +57,40 @@
     return Number.isFinite(regular) && regular > 0 ? Math.max(regular, effectivePrice(product)) : effectivePrice(product);
   }
 
+  function itemLineBase(item) {
+    return Math.max(0, effectivePrice(item.product) * Number(item.quantity || 0));
+  }
+
+  function itemDiscountAmount(item) {
+    const base = itemLineBase(item);
+    const value = Math.round(Math.max(0, Number(item.itemDiscountValue) || 0) * 100) / 100;
+    const requested = item.itemDiscountType === "percent" ? base * Math.min(100, value) / 100 : value;
+    return Math.min(base, Math.max(0, Math.round(requested * 100) / 100));
+  }
+
+  function validateItemDiscounts() {
+    for (const item of selectedItems) {
+      const type = item.itemDiscountType || "amount";
+      const value = Number(item.itemDiscountValue || 0);
+      const base = itemLineBase(item);
+      if (!Number.isFinite(value) || value < 0) {
+        throw new Error(`El descuento de ${item.product.title} debe ser un monto válido y no negativo.`);
+      }
+      if (type === "percent" && value > 100) {
+        throw new Error(`El descuento de ${item.product.title} no puede superar el 100 %.`);
+      }
+      if (type === "amount" && value > base + 0.009) {
+        throw new Error(`El descuento de ${item.product.title} no puede superar ${fmtMoney(base)}.`);
+      }
+      if (!["amount", "percent"].includes(type)) {
+        throw new Error(`El tipo de descuento de ${item.product.title} no es válido.`);
+      }
+    }
+  }
+
   function saleTotals() {
     const gross = selectedItems.reduce((sum, item) => sum + regularPrice(item.product) * item.quantity, 0);
-    const netBeforeExtra = selectedItems.reduce((sum, item) => sum + effectivePrice(item.product) * item.quantity, 0);
+    const netBeforeExtra = selectedItems.reduce((sum, item) => sum + itemLineBase(item) - itemDiscountAmount(item), 0);
     const productDiscount = Math.max(0, gross - netBeforeExtra);
     const discountEnabled = Boolean($("saleDiscountEnabled")?.checked);
     const type = $("saleDiscountType")?.value || "amount";
@@ -218,7 +249,7 @@
     const nextQuantity = quantity + (existing?.quantity || 0);
     if (nextQuantity > Number(product.stock)) return setStatus(`Inventario insuficiente para ${product.title}. Disponible: ${product.stock}.`, "error");
     if (existing) existing.quantity = nextQuantity;
-    else selectedItems.push({ product, quantity });
+    else selectedItems.push({ product, quantity, itemDiscountType: "amount", itemDiscountValue: 0 });
     $("productSearch").value = "";
     $("productSearchQty").value = "1";
     renderSearchResults();
@@ -236,21 +267,50 @@
         const current = effectivePrice(item.product);
         const perUnitDiscount = Math.max(0, regular - current);
         const lineRegular = regular * item.quantity;
-        const lineNet = current * item.quantity;
-        const priceInfo = perUnitDiscount > 0
-          ? `<small class="sales-cart-meta">${esc(item.product.slug || "Sin código")} · ${esc(item.product.brand || "Bytech")} · Stock ${Number(item.product.stock)}</small><span class="sales-cart-price-note"><s>${esc(fmtMoney(regular))}</s><b>${esc(fmtMoney(current))}</b> por unidad <em>Promoción aplicada</em></span>`
-          : `<small class="sales-cart-meta">${esc(item.product.slug || "Sin código")} · ${esc(item.product.brand || "Bytech")} · Stock ${Number(item.product.stock)}</small><span class="sales-cart-price-note"><b>${esc(fmtMoney(current))}</b> por unidad</span>`;
-        const lineAmount = perUnitDiscount > 0
-          ? `<span class="sales-cart-line-amount"><small>Regular <s>${esc(fmtMoney(lineRegular))}</s></small><strong>Con promoción ${esc(fmtMoney(lineNet))}</strong></span>`
-          : `<span class="sales-cart-line-amount"><strong>${esc(fmtMoney(lineNet))}</strong></span>`;
-        return `<article class="sales-cart-row" data-cart-row="${esc(item.product.id)}">
-          <div class="sales-cart-copy"><strong>${esc(item.product.title)}</strong>${priceInfo}</div>
+        const catalogLineNet = current * item.quantity;
+        const specialDiscount = itemDiscountAmount(item);
+        const finalLine = Math.max(0, catalogLineNet - specialDiscount);
+        const discountType = item.itemDiscountType || "amount";
+        const discountValue = Number(item.itemDiscountValue || 0);
+        const discountInvalid = discountValue < 0 || (discountType === "percent" ? discountValue > 100 : discountValue > catalogLineNet + 0.009);
+        const discountWarning = discountInvalid
+          ? `<small class="sales-item-discount-warning">${discountType === "percent" ? "El porcentaje máximo es 100 %." : `El monto máximo es ${esc(fmtMoney(catalogLineNet))}.`}</small>`
+          : "";
+        const promoNote = perUnitDiscount > 0
+          ? `<span class="sales-cart-price-note"><s>${esc(fmtMoney(regular))}</s><b>${esc(fmtMoney(current))}</b> por unidad <em>Promoción de catálogo</em></span>`
+          : `<span class="sales-cart-price-note"><b>${esc(fmtMoney(current))}</b> por unidad</span>`;
+        const discountDescription = specialDiscount > 0.009
+          ? `<small class="sales-item-discount-applied">Descuento especial ${discountType === "percent" ? `${discountValue}%` : fmtMoney(discountValue)}: − ${esc(fmtMoney(specialDiscount))}</small>`
+          : "";
+        return `<article class="sales-cart-row sales-cart-row-discount" data-cart-row="${esc(item.product.id)}">
+          <div class="sales-cart-copy">
+            <strong>${esc(item.product.title)}</strong>
+            <small class="sales-cart-meta">${esc(item.product.slug || "Sin código")} · ${esc(item.product.brand || "Bytech")} · Stock ${Number(item.product.stock)}</small>
+            ${promoNote}
+            <div class="sales-item-discount-controls">
+              <label><span>Descuento de este artículo</span><div class="sales-item-discount-fields">
+                <select data-item-discount-type="${esc(item.product.id)}" aria-label="Tipo de descuento de ${esc(item.product.title)}">
+                  <option value="amount" ${discountType === "amount" ? "selected" : ""}>₡ Monto total</option>
+                  <option value="percent" ${discountType === "percent" ? "selected" : ""}>% Porcentaje</option>
+                </select>
+                <input type="number" min="0" step="0.01" value="${esc(discountValue)}" data-item-discount-value="${esc(item.product.id)}" aria-label="Descuento de ${esc(item.product.title)}" placeholder="0">
+                <button type="button" data-item-gift="${esc(item.product.id)}" title="Aplicar como regalo (100 %)">Regalía</button>
+              </div></label>
+              <small class="sales-item-discount-help">El monto fijo se descuenta una vez del total de esta línea.</small>
+              ${discountDescription}
+              ${discountWarning}
+            </div>
+          </div>
           <input type="number" min="1" max="${Number(item.product.stock)}" step="1" value="${item.quantity}" data-cart-qty="${esc(item.product.id)}" aria-label="Cantidad de ${esc(item.product.title)}">
-          ${lineAmount}
+          <span class="sales-cart-line-amount"><small>Subtotal ${esc(fmtMoney(lineRegular))}</small><strong>${esc(fmtMoney(finalLine))}</strong>${specialDiscount > 0.009 ? `<small>− ${esc(fmtMoney(specialDiscount))}</small>` : ""}</span>
           <button type="button" class="sales-cart-remove" data-remove-cart="${esc(item.product.id)}" aria-label="Quitar ${esc(item.product.title)}">×</button>
         </article>`;
       }).join("");
     }
+    renderCartTotals();
+  }
+
+  function renderCartTotals() {
     const totals = saleTotals();
     $("saleGrossSubtotalLabel").textContent = "Subtotal a precio regular";
     $("saleGrossSubtotal").textContent = fmtMoney(totals.gross);
@@ -277,9 +337,27 @@
   }
 
   function handleCartAction(event) {
+    const giveaway = event.target.closest("[data-item-gift]");
+    if (giveaway) {
+      const item = selectedItems.find(row => row.product.id === giveaway.dataset.itemGift);
+      if (!item) return;
+      item.itemDiscountType = "percent";
+      item.itemDiscountValue = 100;
+      renderCart();
+      setStatus(`${item.product.title} marcado como regalía: descuento del 100 %.`, "success");
+      return;
+    }
     const remove = event.target.closest("[data-remove-cart]");
     if (remove) {
       selectedItems = selectedItems.filter(item => item.product.id !== remove.dataset.removeCart);
+      renderCart();
+      return;
+    }
+    const discountType = event.target.closest("[data-item-discount-type]");
+    if (discountType) {
+      const item = selectedItems.find(row => row.product.id === discountType.dataset.itemDiscountType);
+      if (!item) return;
+      item.itemDiscountType = discountType.value;
       renderCart();
       return;
     }
@@ -310,6 +388,26 @@
       }
       item.quantity = value;
       renderCart();
+    }
+  }
+
+  function handleItemDiscountInput(event) {
+    const input = event.target.closest("[data-item-discount-value]");
+    if (!input) return;
+    const item = selectedItems.find(row => row.product.id === input.dataset.itemDiscountValue);
+    if (!item) return;
+    item.itemDiscountValue = input.value === "" ? 0 : Number(input.value);
+    renderCartTotals();
+    const requested = Number(input.value);
+    if (Number.isFinite(requested) && requested >= 0) {
+      const base = itemLineBase(item);
+      if ((item.itemDiscountType === "percent" && requested > 100) || (item.itemDiscountType !== "percent" && requested > base + 0.009)) {
+        input.setCustomValidity(item.itemDiscountType === "percent" ? "El descuento no puede superar el 100 %." : `El descuento no puede superar ${fmtMoney(base)}.`);
+      } else {
+        input.setCustomValidity("");
+      }
+    } else {
+      input.setCustomValidity("Ingresá un descuento válido.");
     }
   }
 
@@ -483,19 +581,30 @@
     const tableRows = items.map(item => {
       const quantity = Number(item.quantity || 0);
       const regularUnit = Number(item.unit_regular_price ?? item.unit_price ?? 0);
+      const catalogDiscount = Number(item.product_discount_total || 0);
+      const specialDiscount = Number(item.item_discount_total || 0);
+      const discountTotal = catalogDiscount + specialDiscount;
+      const detail = [item.product_name || "Producto", item.product_brand, item.product_code ? `Código: ${item.product_code}` : ""]
+        .filter(Boolean).join("\n");
+      const specialDiscountNote = specialDiscount > 0.009
+        ? `\nDescuento especial: ${item.item_discount_type === "percent" ? `${Number(item.item_discount_value || 0)}%` : pdfMoney(item.item_discount_value || 0)}`
+        : "";
+      const giftNote = Number(item.item_discount_value || 0) >= 100 && item.item_discount_type === "percent" ? "\nREGALÍA" : "";
       return [
-        `${item.product_name || "Producto"}${item.product_brand ? `\n${item.product_brand}` : ""}${item.product_code ? `  ·  ${item.product_code}` : ""}`,
+        `${detail}${specialDiscountNote}${giftNote}`,
         String(quantity),
         pdfMoney(regularUnit),
-        pdfMoney(regularUnit * quantity)
+        discountTotal > 0.009 ? `- ${pdfMoney(discountTotal)}` : "—",
+        pdfMoney(item.line_total ?? Math.max(0, unitPrice * quantity - specialDiscount))
       ];
     });
-    const tableHead = ["PRODUCTO / CÓDIGO", "CANT.", "PRECIO REGULAR", "SUBTOTAL"];
+    const tableHead = ["PRODUCTO / CÓDIGO", "CANT.", "PRECIO REGULAR", "DESCUENTO", "TOTAL LÍNEA"];
     const itemColumnStyles = {
-      0: { cellWidth: 96 },
-      1: { cellWidth: 16, halign: "center" },
-      2: { cellWidth: 32, halign: "right" },
-      3: { cellWidth: 34, halign: "right", fontStyle: "bold" }
+      0: { cellWidth: 78 },
+      1: { cellWidth: 14, halign: "center" },
+      2: { cellWidth: 29, halign: "right" },
+      3: { cellWidth: 29, halign: "right" },
+      4: { cellWidth: 28, halign: "right", fontStyle: "bold" }
     };
     doc.autoTable({
       startY: y,
@@ -530,7 +639,7 @@
     const shippingCost = shippingIncluded ? Number(sale.shipping_cost || 0) : 0;
     const summaryRows = [{ label: "Subtotal a precio regular", value: saleGross }];
     if (productDiscount > 0.009) {
-      summaryRows.push({ label: "Descuento por promociones", value: -productDiscount, discount: true });
+      summaryRows.push({ label: "Descuentos por artículo y promociones", value: -productDiscount, discount: true });
     }
     if (extraSaleDiscount > 0.009) summaryRows.push({ label: "Descuento adicional", value: -extraSaleDiscount, discount: true });
     if (shippingIncluded) summaryRows.push({ label: "Envío", value: shippingCost, shipping: true });
@@ -933,7 +1042,7 @@
     if (from && to && from > to) throw new Error("La fecha inicial no puede ser posterior a la fecha final.");
     const list = $("salesReportList");
     list.innerHTML = '<p class="sales-empty-state">Consultando historial completo de ventas…</p>';
-    const selectFields = "id,customer_id,receipt_number,created_at,customer_name,customer_identification,customer_email,customer_phone,customer_address,seller_name,seller_identification,seller_contact,payment_method,notes,subtotal,subtotal_after_product_discount,product_discount_total,sale_discount_total,shipping_included,shipping_cost,total,email_sent_at,email_delivery_id,sale_status,cancelled_at,cancelled_by,cancellation_reason,bytech_sale_items(id,product_id,product_code,product_name,product_brand,quantity,unit_price,unit_regular_price,product_discount_total,line_total)";
+    const selectFields = "id,customer_id,receipt_number,created_at,customer_name,customer_identification,customer_email,customer_phone,customer_address,seller_name,seller_identification,seller_contact,payment_method,notes,subtotal,subtotal_after_product_discount,product_discount_total,sale_discount_total,shipping_included,shipping_cost,total,email_sent_at,email_delivery_id,sale_status,cancelled_at,cancelled_by,cancellation_reason,bytech_sale_items(id,product_id,product_code,product_name,product_brand,quantity,unit_price,unit_regular_price,product_discount_total,item_discount_type,item_discount_value,item_discount_total,line_total)";
     const pageSize = 1000;
     const allRows = [];
     let offset = 0;
@@ -1000,12 +1109,15 @@
     const cancelledSales = reportSalesAll.filter(sale => sale.sale_status === "cancelled");
     const netRevenue = activeSales.reduce((sum, sale) => sum + Number(sale.total || 0), 0);
     const grossSales = activeSales.reduce((sum, sale) => sum + Number(sale.subtotal ?? sale.total ?? 0), 0);
+    const saleItems = activeSales.flatMap(sale => sale.bytech_sale_items || []);
+    const catalogDiscounts = saleItems.reduce((sum, item) => sum + Number(item.product_discount_total || 0), 0);
+    const itemSpecificDiscounts = saleItems.reduce((sum, item) => sum + Number(item.item_discount_total || 0), 0);
     const productDiscounts = activeSales.reduce((sum, sale) => sum + Number(sale.product_discount_total || 0), 0);
+    const unallocatedProductDiscounts = Math.max(0, productDiscounts - catalogDiscounts - itemSpecificDiscounts);
     const extraDiscounts = activeSales.reduce((sum, sale) => sum + Number(sale.sale_discount_total || 0), 0);
     const allDiscounts = productDiscounts + extraDiscounts;
     const shippingSales = activeSales.filter(sale => sale.shipping_included);
     const shippingRevenue = shippingSales.reduce((sum, sale) => sum + Number(sale.shipping_cost || 0), 0);
-    const saleItems = activeSales.flatMap(sale => sale.bytech_sale_items || []);
     const units = saleItems.reduce((sum, item) => sum + Number(item.quantity || 0), 0);
     const uniqueProducts = new Set(saleItems.map(item => item.product_id || `${item.product_code || ""}:${item.product_name || "Producto"}`));
     const avgUnits = activeSales.length ? units / activeSales.length : 0;
@@ -1033,7 +1145,12 @@
     const paymentEntries = [...paymentAmounts.entries()].sort((a, b) => b[1] - a[1]);
     $("documentBreakdown").innerHTML = breakdownMarkup([["Ventas completadas", activeSales.length], ["Ventas anuladas", cancelledSales.length]], reportSalesAll.length || 1);
     $("paymentBreakdown").innerHTML = breakdownMarkup(paymentEntries, netRevenue, fmtMoney);
-    const discountEntries = [["Descuentos de productos", productDiscounts], ["Descuentos adicionales", extraDiscounts]].filter(([, value]) => value > 0.009);
+    const discountEntries = [
+      ["Promociones de catálogo", catalogDiscounts],
+      ["Descuentos por artículo", itemSpecificDiscounts],
+      ["Otros descuentos de productos", unallocatedProductDiscounts],
+      ["Descuentos adicionales de venta", extraDiscounts]
+    ].filter(([, value]) => value > 0.009);
     $("discountBreakdown").innerHTML = breakdownMarkup(discountEntries, allDiscounts, fmtMoney);
 
     const customerPurchases = new Map();
@@ -1206,6 +1323,8 @@ Se devolverán las unidades al inventario y la operación quedará en el histori
     event.preventDefault();
     if (!selectedItems.length) return setStatus("Agregá al menos un producto a la venta.", "error");
     let customerName = $("customerName").value.trim() || "Consumidor final";
+    try { validateItemDiscounts(); }
+    catch (error) { return setStatus(error.message, "error"); }
     const totals = saleTotals();
     const discountEnabled = Boolean($("saleDiscountEnabled").checked);
     const discountMode = discountEnabled ? $("saleDiscountType").value : "amount";
@@ -1243,7 +1362,12 @@ Se devolverán las unidades al inventario y la operación quedará en el histori
         p_seller_contact: $("sellerContact").value.trim(),
         p_payment_method: $("paymentMethod").value,
         p_notes: $("saleNotes").value.trim(),
-        p_items: selectedItems.map(item => ({ product_id: item.product.id, quantity: item.quantity })),
+        p_items: selectedItems.map(item => ({
+          product_id: item.product.id,
+          quantity: item.quantity,
+          item_discount_type: item.itemDiscountType || "amount",
+          item_discount_value: Number((Number(item.itemDiscountValue) || 0).toFixed(2))
+        })),
         p_sale_discount_type: discountMode,
         p_sale_discount_value: Number(discountValue.toFixed(2)),
         p_shipping_included: totals.shippingIncluded,
@@ -1256,7 +1380,7 @@ Se devolverán las unidades al inventario y la operación quedará en el histori
         p_electronic_invoice_url: ""
       };
 
-      const { data, error } = await db.rpc("create_bytech_sale", payload);
+      const { data, error } = await db.rpc("create_bytech_sale_with_item_discounts", payload);
       if (error) throw error;
       const result = Array.isArray(data) ? data[0] : data;
       if (!result?.sale_id || !result?.receipt_number) throw new Error("Supabase no devolvió el consecutivo de la venta.");
@@ -1298,7 +1422,9 @@ Se devolverán las unidades al inventario y la operación quedará en el histori
         items: selectedItems.map(item => {
           const regular = regularPrice(item.product);
           const current = effectivePrice(item.product);
+          const specialDiscount = itemDiscountAmount(item);
           return {
+            product_id: item.product.id,
             product_code: item.product.slug,
             product_name: item.product.title,
             product_brand: item.product.brand,
@@ -1306,13 +1432,16 @@ Se devolverán las unidades al inventario y la operación quedará en el histori
             unit_regular_price: regular,
             unit_price: current,
             product_discount_total: Math.max(0, regular - current) * item.quantity,
-            line_total: current * item.quantity
+            item_discount_type: item.itemDiscountType || "amount",
+            item_discount_value: Number(item.itemDiscountValue || 0),
+            item_discount_total: specialDiscount,
+            line_total: Math.max(0, current * item.quantity - specialDiscount)
           };
         })
       };
       try {
         const { data: fullSale, error: fetchError } = await db.from("bytech_sales")
-          .select("id,customer_id,receipt_number,created_at,customer_name,customer_identification,customer_email,customer_phone,customer_address,seller_name,seller_identification,seller_contact,payment_method,notes,subtotal,subtotal_after_product_discount,product_discount_total,sale_discount_total,shipping_included,shipping_cost,total,email_sent_at,email_delivery_id,sale_status,cancelled_at,cancelled_by,cancellation_reason,bytech_sale_items(id,product_id,product_code,product_name,product_brand,quantity,unit_price,unit_regular_price,product_discount_total,line_total)")
+          .select("id,customer_id,receipt_number,created_at,customer_name,customer_identification,customer_email,customer_phone,customer_address,seller_name,seller_identification,seller_contact,payment_method,notes,subtotal,subtotal_after_product_discount,product_discount_total,sale_discount_total,shipping_included,shipping_cost,total,email_sent_at,email_delivery_id,sale_status,cancelled_at,cancelled_by,cancellation_reason,bytech_sale_items(id,product_id,product_code,product_name,product_brand,quantity,unit_price,unit_regular_price,product_discount_total,item_discount_type,item_discount_value,item_discount_total,line_total)")
           .eq("id", result.sale_id).single();
         if (fetchError) throw fetchError;
         Object.assign(sale, fullSale);
@@ -1321,7 +1450,7 @@ Se devolverán las unidades al inventario y la operación quedará en el histori
         console.warn("No se pudo recuperar la venta completa; consultando las líneas guardadas:", fetchError);
         try {
           const { data: savedItems, error: itemsError } = await db.from("bytech_sale_items")
-            .select("id,product_id,product_code,product_name,product_brand,quantity,unit_price,unit_regular_price,product_discount_total,line_total")
+            .select("id,product_id,product_code,product_name,product_brand,quantity,unit_price,unit_regular_price,product_discount_total,item_discount_type,item_discount_value,item_discount_total,line_total")
             .eq("sale_id", result.sale_id).order("created_at", { ascending: true });
           if (itemsError) throw itemsError;
           if (Array.isArray(savedItems) && savedItems.length) sale.items = savedItems;
@@ -1426,10 +1555,11 @@ Se devolverán las unidades al inventario y la operación quedará en el histori
       item.id, sale.id, sale.receipt_number, sale.created_at, sale.sale_status || "completed",
       item.product_id, item.product_code, item.product_name, item.product_brand, item.quantity,
       item.unit_price, item.unit_regular_price, Number(item.unit_regular_price || 0) * Number(item.quantity || 0),
-      item.product_discount_total, item.line_total
+      item.product_discount_total, item.item_discount_type || "amount", item.item_discount_value || 0,
+      item.item_discount_total || 0, item.line_total
     ]));
     if (!rows.length) return setStatus("No hay líneas de productos para exportar en el período seleccionado.", "error");
-    const headers = ["sale_item_id", "sale_id", "receipt_number", "sale_created_at", "sale_status", "product_id", "product_code", "product_name_snapshot", "product_brand_snapshot", "quantity", "unit_price_crc", "unit_regular_price_crc", "line_gross_regular_crc", "product_discount_total_crc", "line_total_after_product_discount_crc"];
+    const headers = ["sale_item_id", "sale_id", "receipt_number", "sale_created_at", "sale_status", "product_id", "product_code", "product_name_snapshot", "product_brand_snapshot", "quantity", "unit_price_crc", "unit_regular_price_crc", "line_gross_regular_crc", "catalog_discount_total_crc", "item_discount_type", "item_discount_value", "item_discount_total_crc", "line_total_after_item_discounts_crc"];
     downloadCsv(`Bytech-ventas-detalle-productos-${reportFilePeriod()}.csv`, headers, rows);
     setStatus(`CSV de detalle descargado: ${rows.length.toLocaleString("es-CR")} líneas de productos.`, "success");
   }
@@ -1557,6 +1687,7 @@ Se devolverán las unidades al inventario y la operación quedará en el histori
   });
   $("saleItemsList").addEventListener("click", handleCartAction);
   $("saleItemsList").addEventListener("change", handleCartAction);
+  $("saleItemsList").addEventListener("input", handleItemDiscountInput);
   $("saleForm").addEventListener("submit", saveSale);
   $("clearSaleBtn").addEventListener("click", clearForm);
   $("customerId").addEventListener("input", () => {

@@ -269,3 +269,19 @@
 @media (max-width: 390px) {
   .sales-kpi-grid { grid-template-columns: 1fr; }
 }
+
+
+/* BYTECH V12.4 · Descuentos individuales por artículo y productos de regalía */
+.sales-cart-row-discount{align-items:start}
+.sales-item-discount-controls{display:grid;gap:4px;margin-top:4px;padding:8px 9px;border:1px solid rgba(77,163,255,.15);border-radius:8px;background:rgba(77,163,255,.045)}
+.sales-item-discount-controls>label{display:grid;gap:5px}
+.sales-item-discount-controls>label>span{color:#a9bfd4;font-size:8px;font-weight:800}
+.sales-item-discount-fields{display:grid;grid-template-columns:112px minmax(70px,1fr) auto;gap:6px;max-width:370px}
+.sales-item-discount-fields select,.sales-item-discount-fields input{width:100%;min-width:0;height:30px;padding:0 7px;border:1px solid rgba(145,171,199,.2);border-radius:7px;color:#e8f2fb;background:#091522;font:500 9px "DM Sans"}
+.sales-item-discount-fields button{min-height:30px;padding:0 10px;border:1px solid rgba(90,211,157,.25);border-radius:7px;color:#9be2bd;background:rgba(57,170,119,.1);font-size:8px;font-weight:800;cursor:pointer}
+.sales-item-discount-fields button:hover{background:rgba(57,170,119,.2)}
+.sales-item-discount-help{color:#71869b;font-size:7px;line-height:1.35}
+.sales-item-discount-applied{color:#8cddb2!important;font-size:8px!important;font-weight:800}
+@media(max-width:560px){.sales-item-discount-fields{grid-template-columns:minmax(0,1fr) minmax(0,1fr);max-width:none}.sales-item-discount-fields button{grid-column:1/-1}.sales-cart-row-discount .sales-cart-copy{grid-column:1/4}.sales-cart-row-discount>[data-cart-qty]{grid-column:1/2;grid-row:2;width:64px}.sales-cart-row-discount .sales-cart-line-amount{grid-column:2/4;grid-row:2;justify-items:end;text-align:right}.sales-cart-row-discount .sales-cart-remove{grid-column:4;grid-row:1;justify-self:end}}
+.sales-item-discount-warning{color:#ff9ea8!important;font-size:8px!important;font-weight:800}
+.sales-item-discount-fields input:invalid{border-color:rgba(255,128,143,.65)}

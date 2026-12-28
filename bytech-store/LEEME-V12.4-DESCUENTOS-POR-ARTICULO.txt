@@ -1,0 +1,26 @@
+BYTECH V12.4 — DESCUENTOS POR ARTÍCULO
+
+NOVEDADES
+- Cada producto agregado a una venta tiene su propio descuento manual.
+- El descuento puede ser un porcentaje o un monto fijo.
+- El monto fijo se aplica una vez al total de esa línea de producto (no por unidad).
+- El botón “Regalía” aplica un descuento del 100 % al artículo seleccionado.
+- El descuento individual se aplica después de cualquier promoción ya configurada en el catálogo y antes del descuento general de la venta.
+- El recibo muestra el descuento aplicado y el total neto de cada línea.
+- El CSV de detalle agrega tipo, valor e importe del descuento individual.
+- Los reportes separan promociones de catálogo, descuentos por artículo y descuentos generales.
+
+INSTALACIÓN
+1. Respaldá la base de datos de Supabase.
+2. Abrí Supabase > SQL Editor > New Query.
+3. Copiá y ejecutá TODO el contenido de:
+   supabase/upgrade_descuento_por_articulo.sql
+4. Publicá la carpeta bytech-store completa en Netlify, reemplazando la versión anterior.
+5. Recargá Facturar y Reportes con Ctrl + Shift + R.
+
+IMPORTANTE
+- Esta migración conserva las ventas existentes. Las líneas anteriores reciben descuento individual cero.
+- La nueva pantalla utiliza la función RPC create_bytech_sale_with_item_discounts.
+- La función delega la validación de inventario a la RPC transaccional existente y aplica el descuento de línea dentro de la misma transacción.
+- Si el descuento supera el importe de la línea, la venta se rechaza y el inventario no queda rebajado.
+- No se debe ejecutar schema.sql ni repetir migraciones anteriores.

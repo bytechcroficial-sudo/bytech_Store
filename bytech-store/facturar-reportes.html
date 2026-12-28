@@ -10,7 +10,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="css/styles.css?v=20261224-facturacion-oficial">
-  <link rel="stylesheet" href="css/sales-module.css?v=20261228-orden-stock-logo-v12">
+  <link rel="stylesheet" href="css/sales-module.css?v=20261228-descuento-articulo-v124">
 </head>
 <body class="sales-module-body">
   <main class="sales-workspace">
@@ -105,17 +105,17 @@
               <div class="sales-cart-heading"><strong>Detalle agregado</strong><span id="cartItemCount">0 unidades</span></div>
               <div id="saleItemsList" class="sales-cart-list"><p class="sales-empty-state">Todavía no agregaste productos.</p></div>
               <div class="sales-shipping-control">
-                <label class="sales-shipping-check" for="shippingIncluded"><input id="shippingIncluded" type="checkbox"><span><strong>Agregar envío</strong><small>El monto se suma después de los descuentos.</small></span></label>
+                <label class="sales-shipping-check" for="shippingIncluded"><input id="shippingIncluded" type="checkbox"><span><strong>Agregar envío</strong><small>El envío se suma al final, después de los descuentos.</small></span></label>
                 <label id="shippingCostWrap" class="sales-shipping-cost hidden"><span>Precio del envío</span><div><b>₡</b><input id="shippingCost" type="number" min="0" max="99999999" step="1" value="0" inputmode="numeric" placeholder="0" aria-label="Precio del envío en colones"></div></label>
               </div>
               <div class="sales-discount-adjustment">
-                <label class="sales-discount-toggle" for="saleDiscountEnabled"><input id="saleDiscountEnabled" type="checkbox"><span><strong>Aplicar descuento adicional</strong><small>Opcional · después de las promociones del producto</small></span></label>
+                <label class="sales-discount-toggle" for="saleDiscountEnabled"><input id="saleDiscountEnabled" type="checkbox"><span><strong>Aplicar descuento adicional</strong><small>Opcional · después de los descuentos individuales por artículo</small></span></label>
                 <div id="saleDiscountFields" class="sales-inline-discount hidden"><select id="saleDiscountType" aria-label="Tipo de descuento"><option value="amount">₡ Monto</option><option value="percent">% Porcentaje</option></select><input id="saleDiscountValue" type="number" min="0" step="0.01" value="0" placeholder="0" aria-label="Valor del descuento"></div>
               </div>
               <div class="sales-price-breakdown" id="salePriceBreakdown">
                 <div class="sales-price-row"><span id="saleGrossSubtotalLabel">Subtotal de productos</span><strong id="saleGrossSubtotal">₡0</strong></div>
-                <div class="sales-price-row discount-row hidden" id="saleProductDiscountRow"><span>Descuento en productos</span><strong id="saleProductDiscount">- ₡0</strong></div>
-                <div class="sales-price-row sales-promo-subtotal-row hidden" id="salePromoSubtotalRow"><span>Subtotal con promociones</span><strong id="salePromoSubtotal">₡0</strong></div>
+                <div class="sales-price-row discount-row hidden" id="saleProductDiscountRow"><span>Descuentos por artículo y promociones</span><strong id="saleProductDiscount">- ₡0</strong></div>
+                <div class="sales-price-row sales-promo-subtotal-row hidden" id="salePromoSubtotalRow"><span>Subtotal después de descuentos por artículo</span><strong id="salePromoSubtotal">₡0</strong></div>
                 <div class="sales-price-row discount-row hidden" id="saleExtraDiscountRow"><span>Descuento adicional</span><strong id="saleExtraDiscount">- ₡0</strong></div>
                 <div class="sales-price-row sales-shipping-line hidden" id="saleShippingRow"><span>Envío</span><strong id="saleShippingAmount">₡0</strong></div>
                 <div class="sales-price-row sales-adjusted-subtotal"><span>Subtotal</span><strong id="saleAdjustedSubtotal">₡0</strong></div>
@@ -225,7 +225,7 @@
       <div class="sales-report-breakdowns">
         <section class="sales-card sales-breakdown-card"><div class="sales-breakdown-heading"><strong>Resumen de operaciones</strong><small>Estado de las ventas en el período</small></div><div id="documentBreakdown" class="sales-breakdown-list"></div></section>
         <section class="sales-card sales-breakdown-card"><div class="sales-breakdown-heading"><strong>Ingresos por método de pago</strong><small>Montos netos recibidos por método</small></div><div id="paymentBreakdown" class="sales-breakdown-list"></div></section>
-        <section class="sales-card sales-breakdown-card"><div class="sales-breakdown-heading"><strong>Descuentos del período</strong><small>Desglose de promociones y descuentos adicionales</small></div><div id="discountBreakdown" class="sales-breakdown-list"></div></section>
+        <section class="sales-card sales-breakdown-card"><div class="sales-breakdown-heading"><strong>Descuentos del período</strong><small>Promociones de catálogo, descuentos por artículo y descuento general</small></div><div id="discountBreakdown" class="sales-breakdown-list"></div></section>
         <section class="sales-card sales-breakdown-card"><div class="sales-breakdown-heading"><strong>Clientes</strong><small>Frecuencia de compra en el período</small></div><div id="customerBreakdown" class="sales-breakdown-list"></div></section>
         <section class="sales-card sales-breakdown-card"><div class="sales-breakdown-heading"><strong>Productos más vendidos</strong><small>Top 8 por unidades · se muestra el ID para relacionarlo con el catálogo</small></div><div id="topProductsBreakdown" class="sales-breakdown-list"></div></section>
         <section class="sales-card sales-breakdown-card"><div class="sales-breakdown-heading"><strong>Ingresos por marca</strong><small>Importe de las líneas vendidas, sin distribuir el descuento global</small></div><div id="brandBreakdown" class="sales-breakdown-list"></div></section>
@@ -249,6 +249,6 @@
   <script src="https://cdn.jsdelivr.net/npm/jspdf-autotable@3.8.4/dist/jspdf.plugin.autotable.min.js"></script>
   <script src="js/config.js"></script>
   <script src="js/supabase-client.js"></script>
-  <script src="js/sales-official.js?v=20261228-catalogo-csv-limpio-v121"></script>
+  <script src="js/sales-official.js?v=20261228-descuento-por-articulo-v124"></script>
 </body>
 </html>
