@@ -62,6 +62,7 @@
   }
 
   function itemDiscountAmount(item) {
+    if (!item?.itemDiscountEnabled) return 0;
     const base = itemLineBase(item);
     const value = Math.round(Math.max(0, Number(item.itemDiscountValue) || 0) * 100) / 100;
     const requested = item.itemDiscountType === "percent" ? base * Math.min(100, value) / 100 : value;
@@ -70,6 +71,7 @@
 
   function validateItemDiscounts() {
     for (const item of selectedItems) {
+      if (!item.itemDiscountEnabled) continue;
       const type = item.itemDiscountType || "amount";
       const value = Number(item.itemDiscountValue || 0);
       const base = itemLineBase(item);
@@ -249,7 +251,7 @@
     const nextQuantity = quantity + (existing?.quantity || 0);
     if (nextQuantity > Number(product.stock)) return setStatus(`Inventario insuficiente para ${product.title}. Disponible: ${product.stock}.`, "error");
     if (existing) existing.quantity = nextQuantity;
-    else selectedItems.push({ product, quantity, itemDiscountType: "amount", itemDiscountValue: 0 });
+    else selectedItems.push({ product, quantity, itemDiscountEnabled: false, itemDiscountType: "amount", itemDiscountValue: 0 });
     $("productSearch").value = "";
     $("productSearchQty").value = "1";
     renderSearchResults();
@@ -270,9 +272,10 @@
         const catalogLineNet = current * item.quantity;
         const specialDiscount = itemDiscountAmount(item);
         const finalLine = Math.max(0, catalogLineNet - specialDiscount);
+        const discountEnabled = Boolean(item.itemDiscountEnabled);
         const discountType = item.itemDiscountType || "amount";
         const discountValue = Number(item.itemDiscountValue || 0);
-        const discountInvalid = discountValue < 0 || (discountType === "percent" ? discountValue > 100 : discountValue > catalogLineNet + 0.009);
+        const discountInvalid = discountEnabled && (discountValue < 0 || (discountType === "percent" ? discountValue > 100 : discountValue > catalogLineNet + 0.009));
         const discountWarning = discountInvalid
           ? `<small class="sales-item-discount-warning">${discountType === "percent" ? "El porcentaje máximo es 100 %." : `El monto máximo es ${esc(fmtMoney(catalogLineNet))}.`}</small>`
           : "";
@@ -280,7 +283,7 @@
           ? `<span class="sales-cart-price-note"><s>${esc(fmtMoney(regular))}</s><b>${esc(fmtMoney(current))}</b> por unidad <em>Promoción de catálogo</em></span>`
           : `<span class="sales-cart-price-note"><b>${esc(fmtMoney(current))}</b> por unidad</span>`;
         const discountDescription = specialDiscount > 0.009
-          ? `<small class="sales-item-discount-applied">Descuento especial ${discountType === "percent" ? `${discountValue}%` : fmtMoney(discountValue)}: − ${esc(fmtMoney(specialDiscount))}</small>`
+          ? `<small class="sales-item-discount-applied">${discountType === "percent" && discountValue >= 100 ? "Regalía aplicada" : `Descuento especial ${discountType === "percent" ? `${discountValue}%` : fmtMoney(discountValue)}: − ${esc(fmtMoney(specialDiscount))}`}</small>`
           : "";
         return `<article class="sales-cart-row sales-cart-row-discount" data-cart-row="${esc(item.product.id)}">
           <div class="sales-cart-copy">
@@ -288,17 +291,21 @@
             <small class="sales-cart-meta">${esc(item.product.slug || "Sin código")} · ${esc(item.product.brand || "Bytech")} · Stock ${Number(item.product.stock)}</small>
             ${promoNote}
             <div class="sales-item-discount-controls">
-              <label><span>Descuento de este artículo</span><div class="sales-item-discount-fields">
-                <select data-item-discount-type="${esc(item.product.id)}" aria-label="Tipo de descuento de ${esc(item.product.title)}">
-                  <option value="amount" ${discountType === "amount" ? "selected" : ""}>₡ Monto total</option>
-                  <option value="percent" ${discountType === "percent" ? "selected" : ""}>% Porcentaje</option>
-                </select>
-                <input type="number" min="0" step="0.01" value="${esc(discountValue)}" data-item-discount-value="${esc(item.product.id)}" aria-label="Descuento de ${esc(item.product.title)}" placeholder="0">
+              <label class="sales-item-discount-toggle">
+                <input type="checkbox" data-item-discount-enabled="${esc(item.product.id)}" ${discountEnabled ? "checked" : ""}>
+                <span>Aplicar descuento</span>
+              </label>
+              ${discountEnabled ? `<div class="sales-item-discount-panel">
+                <div class="sales-item-discount-modes" role="group" aria-label="Tipo de descuento de ${esc(item.product.title)}">
+                  <button type="button" data-item-discount-mode="amount" data-product-id="${esc(item.product.id)}" aria-pressed="${discountType === "amount"}">₡ Monto</button>
+                  <button type="button" data-item-discount-mode="percent" data-product-id="${esc(item.product.id)}" aria-pressed="${discountType === "percent"}">% Porcentaje</button>
+                </div>
+                <input type="number" min="0" max="${discountType === "percent" ? "100" : esc(catalogLineNet)}" step="0.01" value="${esc(discountValue)}" data-item-discount-value="${esc(item.product.id)}" aria-label="${discountType === "percent" ? "Porcentaje" : "Monto en colones"} de descuento para ${esc(item.product.title)}" placeholder="${discountType === "percent" ? "0 %" : "₡ 0"}">
                 <button type="button" data-item-gift="${esc(item.product.id)}" title="Aplicar como regalo (100 %)">Regalía</button>
-              </div></label>
-              <small class="sales-item-discount-help">El monto fijo se descuenta una vez del total de esta línea.</small>
+              </div>
+              <small class="sales-item-discount-help">${discountType === "percent" ? "El porcentaje se aplica al total de esta línea." : "El monto se descuenta una vez del total de esta línea."}</small>
               ${discountDescription}
-              ${discountWarning}
+              ${discountWarning}` : ""}
             </div>
           </div>
           <input type="number" min="1" max="${Number(item.product.stock)}" step="1" value="${item.quantity}" data-cart-qty="${esc(item.product.id)}" aria-label="Cantidad de ${esc(item.product.title)}">
@@ -341,23 +348,27 @@
     if (giveaway) {
       const item = selectedItems.find(row => row.product.id === giveaway.dataset.itemGift);
       if (!item) return;
+      item.itemDiscountEnabled = true;
       item.itemDiscountType = "percent";
       item.itemDiscountValue = 100;
       renderCart();
       setStatus(`${item.product.title} marcado como regalía: descuento del 100 %.`, "success");
       return;
     }
+    const discountMode = event.target.closest("[data-item-discount-mode]");
+    if (discountMode) {
+      const item = selectedItems.find(row => row.product.id === discountMode.dataset.productId);
+      if (!item) return;
+      item.itemDiscountType = discountMode.dataset.itemDiscountMode;
+      item.itemDiscountValue = 0;
+      renderCart();
+      const nextInput = document.querySelector(`[data-item-discount-value="${CSS.escape(String(item.product.id))}"]`);
+      nextInput?.focus();
+      return;
+    }
     const remove = event.target.closest("[data-remove-cart]");
     if (remove) {
       selectedItems = selectedItems.filter(item => item.product.id !== remove.dataset.removeCart);
-      renderCart();
-      return;
-    }
-    const discountType = event.target.closest("[data-item-discount-type]");
-    if (discountType) {
-      const item = selectedItems.find(row => row.product.id === discountType.dataset.itemDiscountType);
-      if (!item) return;
-      item.itemDiscountType = discountType.value;
       renderCart();
       return;
     }
@@ -389,6 +400,19 @@
       item.quantity = value;
       renderCart();
     }
+  }
+
+  function handleItemDiscountToggle(event) {
+    const toggle = event.target.closest("[data-item-discount-enabled]");
+    if (!toggle) return;
+    const item = selectedItems.find(row => row.product.id === toggle.dataset.itemDiscountEnabled);
+    if (!item) return;
+    item.itemDiscountEnabled = toggle.checked;
+    if (!item.itemDiscountEnabled) {
+      item.itemDiscountType = "amount";
+      item.itemDiscountValue = 0;
+    }
+    renderCart();
   }
 
   function handleItemDiscountInput(event) {
@@ -1365,8 +1389,8 @@ Se devolverán las unidades al inventario y la operación quedará en el histori
         p_items: selectedItems.map(item => ({
           product_id: item.product.id,
           quantity: item.quantity,
-          item_discount_type: item.itemDiscountType || "amount",
-          item_discount_value: Number((Number(item.itemDiscountValue) || 0).toFixed(2))
+          item_discount_type: item.itemDiscountEnabled ? (item.itemDiscountType || "amount") : "amount",
+          item_discount_value: item.itemDiscountEnabled ? Number((Number(item.itemDiscountValue) || 0).toFixed(2)) : 0
         })),
         p_sale_discount_type: discountMode,
         p_sale_discount_value: Number(discountValue.toFixed(2)),
@@ -1432,8 +1456,8 @@ Se devolverán las unidades al inventario y la operación quedará en el histori
             unit_regular_price: regular,
             unit_price: current,
             product_discount_total: Math.max(0, regular - current) * item.quantity,
-            item_discount_type: item.itemDiscountType || "amount",
-            item_discount_value: Number(item.itemDiscountValue || 0),
+            item_discount_type: item.itemDiscountEnabled ? (item.itemDiscountType || "amount") : "amount",
+            item_discount_value: item.itemDiscountEnabled ? Number(item.itemDiscountValue || 0) : 0,
             item_discount_total: specialDiscount,
             line_total: Math.max(0, current * item.quantity - specialDiscount)
           };
@@ -1687,6 +1711,7 @@ Se devolverán las unidades al inventario y la operación quedará en el histori
   });
   $("saleItemsList").addEventListener("click", handleCartAction);
   $("saleItemsList").addEventListener("change", handleCartAction);
+  $("saleItemsList").addEventListener("change", handleItemDiscountToggle);
   $("saleItemsList").addEventListener("input", handleItemDiscountInput);
   $("saleForm").addEventListener("submit", saveSale);
   $("clearSaleBtn").addEventListener("click", clearForm);

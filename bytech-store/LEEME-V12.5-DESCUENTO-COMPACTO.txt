@@ -1,0 +1,18 @@
+BYTECH STORE V12.5 - DESCUENTO POR ARTICULO COMPACTO
+
+CAMBIOS
+- Cada producto agregado muestra únicamente la casilla "Aplicar descuento".
+- Al activar la casilla se despliegan los controles del descuento de ese artículo.
+- El tipo de descuento se elige con dos botones segmentados: "Monto" o "Porcentaje"; se elimina el selector desplegable.
+- Al cambiar entre monto y porcentaje, el valor se reinicia a cero para evitar interpretar, por ejemplo, ₡5.000 como 5.000 %.
+- La opción "Regalía" activa el descuento del 100 %.
+- Al desactivar la casilla, el descuento deja de aplicarse y sus valores se limpian.
+- Los descuentos desactivados se envían a Supabase como tipo "amount" y valor cero.
+
+INSTALACION
+- Reemplazar en Netlify el contenido de la carpeta bytech-store por esta versión.
+- No se requiere una nueva migración SQL. Se mantienen las columnas y funciones de descuentos individuales instaladas en V12.4.
+
+VALIDACION
+- Se revisó la sintaxis de los archivos JavaScript, la estructura HTML, las hojas CSS y la integridad del ZIP.
+- La prueba final de guardado debe realizarse en el proyecto real de Supabase.
