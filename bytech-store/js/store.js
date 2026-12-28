@@ -126,6 +126,7 @@
         .from("products")
         .select("id, slug, title, brand, parent_category, category, price, normal_price, discount_price, discount_percentage, stock, status, badge, subtitle, description, image, images, gallery_base, whatsapp_text, features, created_at")
         .eq("status", "active")
+        .gt("stock", 0)
         .order("title", { ascending: true });
       if (error) throw error;
       products = Array.isArray(data) ? data : [];

@@ -16,7 +16,6 @@
   let selectedCustomer = null;
   let customerLookupToken = 0;
   let logoDataUrl = "";
-  let logoPreviewObjectUrl = "";
   let reportTruncated = false;
 
   const esc = value => String(value ?? "").replace(/[&<>"']/g, char => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[char]);
@@ -77,6 +76,37 @@
     return selectedItems.reduce((sum, item) => sum + item.quantity, 0);
   }
 
+  async function validateSelectedInventory() {
+    const ids = [...new Set(selectedItems.map(item => item.product.id))];
+    if (!ids.length) throw new Error("Agregá al menos un producto con existencias.");
+    const { data, error } = await db.from("products")
+      .select("id,title,stock,status")
+      .in("id", ids);
+    if (error) throw error;
+    const latestProducts = new Map((data || []).map(product => [String(product.id), product]));
+
+    for (const item of [...selectedItems]) {
+      const latest = latestProducts.get(String(item.product.id));
+      if (!latest || latest.status !== "active" || Number(latest.stock) <= 0) {
+        selectedItems = selectedItems.filter(row => row.product.id !== item.product.id);
+        products = products.filter(row => row.id !== item.product.id);
+        renderCart();
+        renderSearchResults();
+        throw new Error(`${latest?.title || item.product.title} ya no tiene existencias. Se retiró del detalle de la venta.`);
+      }
+      const available = Number(latest.stock);
+      item.product.stock = available;
+      item.product.status = latest.status;
+      const catalogProduct = products.find(row => row.id === item.product.id);
+      if (catalogProduct) catalogProduct.stock = available;
+      if (item.quantity > available) {
+        renderCart();
+        renderSearchResults();
+        throw new Error(`Inventario insuficiente para ${latest.title || item.product.title}. Disponible: ${available}; solicitado: ${item.quantity}. Ajustá la cantidad para continuar.`);
+      }
+    }
+  }
+
   function normalizeIdentification(value) {
     return String(value || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
   }
@@ -118,21 +148,6 @@
     }
   }
 
-  function updateReceiptLogoPreview(src = "") {
-    const image = $("receiptLogoPreview");
-    const empty = $("receiptLogoPreviewEmpty");
-    if (!image || !empty) return;
-    if (src) {
-      image.src = src;
-      image.classList.remove("hidden");
-      empty.classList.add("hidden");
-    } else {
-      image.removeAttribute("src");
-      image.classList.add("hidden");
-      empty.classList.remove("hidden");
-    }
-  }
-
   async function loadLogoForPdf() {
     try {
       const { data, error } = await db.from("store_settings")
@@ -141,35 +156,19 @@
         .maybeSingle();
       if (error) throw error;
       const logoUrl = String(data?.value || "").trim();
-      if (!logoUrl) {
+      if (!logoUrl || !/^https?:\/\//i.test(logoUrl)) {
         logoDataUrl = "";
-        updateReceiptLogoPreview("");
-        setReceiptLogoStatus("No hay un logo configurado. Agregalo desde Personalizar página principal.", "error");
         return;
       }
-      if (!/^https?:\/\//i.test(logoUrl)) throw new Error("La dirección del logo configurado no es válida.");
       const response = await fetch(logoUrl, { mode: "cors", cache: "no-store", credentials: "omit" });
       if (!response.ok) throw new Error(`No se pudo descargar el logo desde Supabase (${response.status}).`);
       const blob = await response.blob();
       if (!String(blob.type || "").startsWith("image/")) throw new Error("El archivo configurado como logo no es una imagen válida.");
       logoDataUrl = await imageBlobToPngDataUrl(blob);
-      if (logoPreviewObjectUrl) URL.revokeObjectURL(logoPreviewObjectUrl);
-      logoPreviewObjectUrl = URL.createObjectURL(blob);
-      updateReceiptLogoPreview(logoPreviewObjectUrl);
-      setReceiptLogoStatus("Logo cargado desde la configuración de Bytech en Supabase.", "success");
     } catch (error) {
       console.error("No se pudo cargar el logo de Supabase para el PDF:", error);
       logoDataUrl = "";
-      updateReceiptLogoPreview("");
-      setReceiptLogoStatus(error.message || "No se pudo cargar el logo desde Supabase.", "error");
     }
-  }
-
-  function setReceiptLogoStatus(message, type = "") {
-    const node = $("receiptLogoStatus");
-    if (!node) return;
-    node.textContent = message;
-    node.className = `sales-logo-status${type ? ` ${type}` : ""}`;
   }
 
   async function loadProducts() {
@@ -177,7 +176,7 @@
       .select("id,slug,title,brand,price,normal_price,discount_price,stock,status")
       .eq("status", "active").gt("stock", 0).order("title", { ascending: true }).limit(2000);
     if (error) throw error;
-    products = data || [];
+    products = (data || []).filter(product => Number(product.stock) > 0 && product.status === "active");
     renderSearchResults();
   }
 
@@ -189,6 +188,7 @@
       return;
     }
     const matches = products.filter(product => {
+      if (product.status !== "active" || Number(product.stock) <= 0) return false;
       const haystack = [product.slug, product.title, product.brand].filter(Boolean).join(" ").toLocaleLowerCase("es");
       return haystack.includes(query);
     }).slice(0, 12);
@@ -208,6 +208,11 @@
     const product = products.find(item => item.id === productId);
     const quantity = Math.floor(Number($("productSearchQty").value));
     if (!product) return setStatus("No se encontró el producto seleccionado. Actualizá el catálogo.", "error");
+    if (product.status !== "active" || !Number.isFinite(Number(product.stock)) || Number(product.stock) <= 0) {
+      products = products.filter(item => item.id !== productId);
+      renderSearchResults();
+      return setStatus(`${product.title} no tiene existencias y se ocultó de la venta.`, "error");
+    }
     if (!Number.isInteger(quantity) || quantity < 1) return setStatus("La cantidad debe ser un número entero mayor que cero.", "error");
     const existing = selectedItems.find(item => item.product.id === product.id);
     const nextQuantity = quantity + (existing?.quantity || 0);
@@ -282,8 +287,28 @@
     if (qtyInput) {
       const item = selectedItems.find(row => row.product.id === qtyInput.dataset.cartQty);
       if (!item) return;
-      const value = Math.floor(Number(qtyInput.value));
-      item.quantity = Number.isInteger(value) && value > 0 ? Math.min(value, Number(item.product.stock)) : 1;
+      const value = Number(qtyInput.value);
+      const available = Number(item.product.stock);
+      if (!Number.isFinite(available) || available <= 0) {
+        selectedItems = selectedItems.filter(row => row.product.id !== item.product.id);
+        products = products.filter(row => row.id !== item.product.id);
+        renderCart();
+        renderSearchResults();
+        setStatus(`${item.product.title} ya no tiene existencias y se retiró del detalle.`, "error");
+        return;
+      }
+      if (!Number.isInteger(value) || value < 1) {
+        qtyInput.value = String(item.quantity);
+        setStatus("La cantidad debe ser un entero mayor que cero.", "error");
+        return;
+      }
+      if (value > available) {
+        item.quantity = available;
+        renderCart();
+        setStatus(`Solo hay ${available} unidades de ${item.product.title}. Se ajustó la cantidad disponible.`, "error");
+        return;
+      }
+      item.quantity = value;
       renderCart();
     }
   }
@@ -607,10 +632,6 @@
       doc.setFontSize(7);
       doc.setTextColor(54, 75, 98);
       doc.text(isCancelled ? "REGISTRO DE VENTA ANULADA · BYTECH" : "GRACIAS POR ELEGIR BYTECH", left, pageHeight - 11);
-      doc.setFont("helvetica", "normal");
-      doc.setFontSize(6.5);
-      doc.setTextColor(122, 139, 158);
-      doc.text("Comprobante comercial interno de Bytech · No es comprobante tributario", pageWidth / 2, pageHeight - 11, { align: "center" });
       doc.text(`${page} / ${totalPages}`, right, pageHeight - 11, { align: "right" });
     }
     return doc;
@@ -1121,6 +1142,8 @@ Se devolverán las unidades al inventario y la operación quedará en el histori
 
     let saleWasSaved = false;
     try {
+      await validateSelectedInventory();
+      if (!selectedItems.length) throw new Error("La venta quedó sin productos disponibles. Agregá productos con existencias.");
       const customerId = selectedCustomer?.id || null;
       customerName = selectedCustomer?.name || "Consumidor final";
 

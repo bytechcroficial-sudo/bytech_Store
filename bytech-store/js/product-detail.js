@@ -355,7 +355,7 @@
       if (!value) return;
       try {
         const { data, error } = await client.from("products")
-          .select(fields).eq("status", "active").eq(column, value).neq("id", product.id)
+          .select(fields).eq("status", "active").gt("stock", 0).eq(column, value).neq("id", product.id)
           .order("created_at", { ascending: false }).limit(limit);
         if (error) throw error;
         (data || []).forEach(item => collected.set(String(item.id), item));
@@ -372,7 +372,7 @@
     if (suggestions.length < 4) {
       try {
         const { data, error } = await client.from("products")
-          .select(fields).eq("status", "active").neq("id", product.id)
+          .select(fields).eq("status", "active").gt("stock", 0).neq("id", product.id)
           .order("created_at", { ascending: false }).limit(60);
         if (error) throw error;
         (data || []).forEach(item => { if (!collected.has(String(item.id))) suggestions.push(item); });
@@ -417,14 +417,14 @@
       await Promise.all([window.loadBytechBranding?.(db), loadSocials(db), syncDetailHomeNavigation(db), window.BYTECH_SEASONAL?.ready || Promise.resolve()]);
       const { data, error } = await db.from("products")
         .select("id,slug,title,brand,parent_category,category,price,normal_price,discount_price,discount_percentage,stock,status,badge,subtitle,description,image,images,whatsapp_text,features")
-        .eq("slug", slug).eq("status", "active").maybeSingle();
+        .eq("slug", slug).eq("status", "active").gt("stock", 0).maybeSingle();
       if (error) throw error;
       if (!data) return setError("No encontramos ese producto. Puede que haya sido retirado o que el enlace ya no esté disponible.");
       currentProduct = data;
       renderProduct(data);
       try {
         const { data: categoryRows, error: categoryError } = await db.from("products")
-          .select("parent_category,category").eq("status", "active");
+          .select("parent_category,category").eq("status", "active").gt("stock", 0);
         if (categoryError) throw categoryError;
         window.BYTECH_CATEGORY_NAV?.renderMenu(categoryRows || []);
         window.BYTECH_CATEGORY_NAV?.bindDropdown();

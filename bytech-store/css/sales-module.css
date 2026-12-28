@@ -2,7 +2,7 @@
 .sales-module-body{min-height:100vh;background:radial-gradient(ellipse at 10% -10%,rgba(57,132,217,.15),transparent 38%),radial-gradient(ellipse at 100% 20%,rgba(109,75,220,.09),transparent 32%),var(--sm-bg);color:var(--sm-text);font-family:"DM Sans",sans-serif}
 .sales-workspace{width:min(1360px,100%);margin:0 auto;padding:28px clamp(15px,3vw,38px) 54px}
 .sales-topbar{display:flex;align-items:center;justify-content:space-between;gap:18px;padding-bottom:24px;border-bottom:1px solid var(--sm-line)}
-.sales-brand{display:inline-flex;align-items:center;gap:10px;text-decoration:none;color:var(--sm-text);min-width:0}.sales-brand-image{display:block;max-width:170px;max-height:50px;object-fit:contain}.sales-brand-fallback{display:flex;align-items:center;gap:10px;font:700 14px "Space Grotesk";letter-spacing:.12em}.sales-brand-fallback>b{display:grid;place-items:center;width:38px;height:38px;border-radius:11px;color:#06111d;background:linear-gradient(135deg,var(--sm-blue),#8a75ff);font-size:19px}.sales-brand-fallback small{display:block;margin-top:3px;color:#8295aa;font:600 8px "DM Sans";letter-spacing:.2em}
+.sales-brand{display:inline-flex;align-items:baseline;gap:8px;text-decoration:none;color:var(--sm-text);min-width:0}.sales-brand-text strong{font:700 14px "Space Grotesk";letter-spacing:.14em;color:#eaf3ff}.sales-brand-text span{font:600 8px "DM Sans";letter-spacing:.2em;color:#8295aa}
 .sales-top-actions{display:flex;align-items:center;gap:18px}.sales-connection{display:inline-flex;align-items:center;gap:8px;padding:8px 11px;border:1px solid rgba(89,214,156,.18);border-radius:30px;color:#a5e7c4;background:rgba(89,214,156,.07);font-size:10px;font-weight:700}.sales-connection i{width:7px;height:7px;border-radius:50%;background:var(--sm-green);box-shadow:0 0 0 4px rgba(89,214,156,.1)}.sales-connection.is-error{color:#ffb0b8;border-color:rgba(255,120,133,.2);background:rgba(255,120,133,.07)}.sales-connection.is-error i{background:#ff7d89;box-shadow:0 0 0 4px rgba(255,120,133,.1)}.sales-back-link{color:#aab9c9;text-decoration:none;font-size:11px;font-weight:700}.sales-back-link:hover{color:#fff}
 .sales-page-heading{display:flex;justify-content:space-between;align-items:flex-end;gap:22px;padding:36px 0 26px}.sales-eyebrow{margin:0 0 9px;color:#77baff;font-size:9px;font-weight:800;letter-spacing:.19em}.sales-page-heading h1{margin:0;font:700 clamp(30px,4vw,44px)/1.05 "Space Grotesk";letter-spacing:-.055em}.sales-page-heading h1 span{color:var(--sm-blue)}.sales-page-heading>div:first-child>p:last-child{max-width:680px;margin:11px 0 0;color:var(--sm-muted);font-size:12px;line-height:1.7}.sales-date-chip{display:grid;gap:5px;padding:12px 15px;border:1px solid var(--sm-line);border-radius:12px;background:rgba(16,27,43,.68);text-align:right}.sales-date-chip span{color:#71879f;font-size:8px;font-weight:800;letter-spacing:.16em}.sales-date-chip strong{font:600 11px "DM Sans";color:#d7e3ee}
 .sales-tabs{display:flex;gap:7px;border-bottom:1px solid var(--sm-line);margin-bottom:22px}.sales-tab{display:inline-flex;align-items:center;gap:9px;padding:13px 17px 14px;border:0;border-bottom:2px solid transparent;color:#8ea2b8;background:transparent;font:700 11px "DM Sans";cursor:pointer}.sales-tab:hover{color:#eaf3fc}.sales-tab.is-active{border-bottom-color:var(--sm-blue);color:#f1f7ff}.sales-tab-icon{display:grid;place-items:center;width:21px;height:21px;border:1px solid var(--sm-line);border-radius:7px;color:#81baff;font-size:13px}.sales-tab-count{display:grid;place-items:center;min-width:18px;height:18px;padding:0 5px;border-radius:20px;color:#b9caff;background:rgba(128,101,255,.14);font-size:9px}.sales-tab-panel{display:none}.sales-tab-panel.is-active{display:block}.sales-global-status{min-height:0;margin:0 0 14px;color:#a7b9cc;font-size:11px}.sales-global-status:empty{display:none}.sales-global-status.success{color:#82e0b0}.sales-global-status.error{color:#ff9faa}
@@ -19,30 +19,6 @@
 .sales-report-list-filters{display:flex;align-items:center;gap:8px;width:min(560px,58%)}.sales-report-list-filters select{min-width:175px;height:36px;padding:0 9px;border:1px solid rgba(145,171,199,.18);border-radius:8px;outline:none;color:#dbe7f2;background:#091522;font-size:8px}.sales-report-list-filters input{flex:1;width:0!important}.sales-report-list-filters select:focus{border-color:rgba(77,163,255,.6)}@media(max-width:760px){.sales-report-list-filters{width:100%}}@media(max-width:560px){.sales-report-list-filters{flex-direction:column;align-items:stretch}.sales-report-list-filters select{width:100%}.sales-report-list-filters input{width:100%!important}}
 
 
-/* Configuración manual del logo exclusivo para recibos y facturas PDF. */
-.sales-logo-settings{margin:-8px 0 18px;border:1px solid rgba(77,163,255,.17);border-radius:13px;background:linear-gradient(120deg,rgba(16,29,47,.82),rgba(14,20,39,.76));overflow:hidden}
-.sales-logo-settings>summary{display:flex;align-items:center;gap:11px;padding:12px 15px;cursor:pointer;list-style:none}
-.sales-logo-settings>summary::-webkit-details-marker{display:none}
-.sales-logo-settings-icon{display:grid;place-items:center;width:34px;height:34px;flex:0 0 34px;border:1px solid rgba(77,163,255,.22);border-radius:10px;color:#9acaff;background:rgba(77,163,255,.09);font-size:17px}
-.sales-logo-settings>summary>span:nth-child(2){display:grid;gap:3px;min-width:0}
-.sales-logo-settings>summary strong{color:#e4eef8;font-size:10px}
-.sales-logo-settings>summary small{color:#8095ab;font-size:8px}
-.sales-logo-settings>summary em{margin-left:auto;color:#9bcaff;font-size:9px;font-style:normal;font-weight:800}
-.sales-logo-settings-content{display:grid;grid-template-columns:190px minmax(0,1fr);gap:17px;align-items:center;padding:0 15px 15px}
-.sales-logo-preview{display:grid;place-items:center;min-height:92px;padding:12px;border:1px dashed rgba(145,171,199,.22);border-radius:10px;background:rgba(5,13,23,.65);text-align:center;color:#9ecbfa;font:700 14px "Space Grotesk";letter-spacing:.15em}
-.sales-logo-preview img{display:block;max-width:100%;max-height:72px;object-fit:contain}
-.sales-logo-preview img.hidden{display:none}
-.sales-logo-preview small{display:inline-block;margin-top:5px;color:#758ba2;font:500 8px "DM Sans";letter-spacing:0}
-.sales-logo-upload-fields{display:grid;gap:10px;min-width:0}
-.sales-logo-upload-fields .sales-field input[type=file]{padding:7px 9px}
-.sales-logo-upload-actions{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
-.sales-logo-upload-actions .sales-primary-button{min-height:34px;padding:0 13px;font-size:9px}
-.sales-logo-upload-actions .sales-primary-button:disabled{opacity:.45;cursor:not-allowed}
-.sales-logo-status{margin:0;color:#8297ad;font-size:8px;line-height:1.5}
-.sales-logo-status.success{color:#82e0b0}
-.sales-logo-status.error{color:#ff9faa}
-@media(max-width:620px){.sales-logo-settings-content{grid-template-columns:1fr}.sales-logo-preview{min-height:78px}.sales-logo-upload-actions{align-items:flex-start;flex-direction:column}}
-
 /* Estados de ventas y acciones de anulación */
 .sales-status-tag.completed{color:#8be0b1;background:rgba(89,214,156,.1)}
 .sales-report-card.is-cancelled{border-color:rgba(255,120,133,.25);background:rgba(40,14,23,.32)}
@@ -52,7 +28,6 @@
 .sales-report-actions .sales-cancel-button:hover{border-color:rgba(255,120,133,.65);background:rgba(150,35,52,.28)}
 .sales-kpi-cancelled{border-color:rgba(255,120,133,.18)}
 .sales-kpi-cancelled>strong{color:#ffadb4!important}
-.sales-logo-status{margin:0;color:#91a6bb;font-size:10px;line-height:1.6}
 
 /* Clientes, consulta por identificación y descuentos del comprobante */
 .sales-price-breakdown{margin-top:15px;padding:12px 14px;border:1px solid rgba(145,171,199,.16);border-radius:10px;background:rgba(7,17,29,.62);display:grid;gap:8px}

@@ -1,0 +1,43 @@
+BYTECH · ACTUALIZACIÓN V11
+
+CAMBIOS EN FACTURACIÓN
+----------------------
+1. ORDEN DEL FORMULARIO
+- 01 Cliente (opcional / venta ocasional).
+- 02 Datos del vendedor (opcional).
+- 03 Productos de la venta.
+- 04 Recibo y pago.
+
+2. VALIDACIÓN DE INVENTARIO
+- El buscador de facturación solo lista productos activos con stock mayor que cero.
+- La cantidad del carrito no puede superar el stock mostrado.
+- Antes de guardar, el sistema vuelve a consultar existencias actuales en Supabase.
+- Si un producto ya no tiene stock, se retira del detalle y no permite continuar con esa línea.
+- Se conserva la validación transaccional de la RPC create_bytech_sale, que bloquea y verifica
+  el inventario en Supabase al registrar la venta; así se cubren cambios concurrentes.
+- Al terminar una venta, la lista se recarga. Los productos que llegaron a cero dejan de aparecer.
+
+3. CATÁLOGO PÚBLICO
+- Los productos con stock cero se ocultan del catálogo, búsqueda, categorías y sugerencias.
+- Si se abre directamente el enlace de un producto agotado, se muestra como no disponible.
+- El estado de publicación del producto no se modifica. Cuando se repongan existencias, volverá
+  a mostrarse automáticamente siempre que siga activo.
+
+4. LOGO Y COMPROBANTE
+- Se quitó el logo visual de la interfaz de Facturar, Reportes y Clientes.
+- El logo configurado se conserva en el PDF del comprobante.
+- Se eliminó del pie del comprobante el texto «No es comprobante tributario».
+
+INSTALACIÓN
+-----------
+1. Reemplazá en Netlify el contenido publicado por la carpeta bytech-store de este ZIP.
+2. Hacé una recarga forzada del sitio (Ctrl + Shift + R).
+3. Probá una venta con stock disponible y otra con una cantidad superior a las existencias.
+4. Probá vender la última unidad y verificá que el producto desaparezca del buscador de venta
+   y del catálogo público.
+5. Probá volver a aumentar el stock desde Administración; si el producto sigue activo, debe
+   aparecer nuevamente en el catálogo.
+
+No requiere ejecutar SQL adicional: se mantiene la RPC transaccional de inventario que ya usa
+la versión anterior. La prueba contra el proyecto Supabase real debe realizarse después de
+publicar, ya que no se tuvo acceso a esa base desde este entorno.

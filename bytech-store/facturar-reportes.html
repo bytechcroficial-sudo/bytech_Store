@@ -9,14 +9,13 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="css/styles.css?v=20261224-facturacion-oficial">
-  <link rel="stylesheet" href="css/sales-module.css?v=20261226-recibo-clientes-v8">
+  <link rel="stylesheet" href="css/sales-module.css?v=20261228-orden-stock-logo">
 </head>
 <body class="sales-module-body">
   <main class="sales-workspace">
     <header class="sales-topbar">
-      <a class="sales-brand" href="admin.html" aria-label="Volver al panel de administración">
-        <img data-brand-logo class="sales-brand-image hidden" alt="Bytech Costa Rica">
-        <span class="sales-brand-fallback brand-copy"><b>B</b><span>BYTECH<small>COSTA RICA</small></span></span>
+      <a class="sales-brand sales-brand-text" href="admin.html" aria-label="Volver al panel de administración">
+        <strong>BYTECH</strong><span>COSTA RICA</span>
       </a>
       <div class="sales-top-actions">
         <span id="connectionPill" class="sales-connection"><i></i> Verificando conexión</span>
@@ -39,25 +38,11 @@
       <button class="sales-tab" type="button" data-tab="clientes"><span class="sales-tab-icon">♙</span> Clientes <span id="customersCountBadge" class="sales-tab-count">—</span></button>
     </nav>
 
-    <details class="sales-logo-settings" id="receiptLogoSettings">
-      <summary><span class="sales-logo-settings-icon">▧</span><span><strong>Logo del comprobante</strong><small>Se utiliza el mismo logo configurado para la página principal.</small></span><em>Ver logo</em></summary>
-      <div class="sales-logo-settings-content">
-        <div class="sales-logo-preview" id="receiptLogoPreviewWrap">
-          <img id="receiptLogoPreview" class="hidden" alt="Logo de Bytech cargado desde Supabase">
-          <span id="receiptLogoPreviewEmpty">BYTECH<br><small>Logo pendiente de cargar</small></span>
-        </div>
-        <div class="sales-logo-upload-fields">
-          <p id="receiptLogoStatus" class="sales-logo-status" role="status" aria-live="polite">El logo se cargará desde la configuración de marca guardada en Supabase.</p>
-          <small>Para cambiarlo, utilizá el botón «Personalizar página principal» del panel de administración.</small>
-        </div>
-      </div>
-    </details>
-
     <p id="globalStatus" class="sales-global-status" role="status" aria-live="polite"></p>
 
     <section id="facturarPanel" class="sales-tab-panel is-active" aria-labelledby="facturarTitle">
       <div class="sales-panel-heading">
-        <div><p class="sales-eyebrow">NUEVA OPERACIÓN</p><h2 id="facturarTitle">Registrar una venta</h2><p>Buscá los artículos del catálogo, agregalos al detalle y completá la información del cliente.</p></div>
+        <div><p class="sales-eyebrow">NUEVA OPERACIÓN</p><h2 id="facturarTitle">Registrar una venta</h2><p>Primero seleccioná el cliente, luego el vendedor y finalmente agregá los productos de la venta.</p></div>
         <span class="sales-secure-chip"><i></i> Registro conectado</span>
       </div>
 
@@ -65,36 +50,7 @@
         <section class="sales-card sales-form-card">
           <form id="saleForm" class="sales-form">
             <section class="sales-form-block">
-              <div class="sales-block-heading"><span class="sales-step">01</span><div><h3>Productos de la venta</h3><p>Buscá por código o nombre del producto.</p></div></div>
-              <div class="sales-product-search-row">
-                <label class="sales-field sales-search-field" for="productSearch"><span>Buscar producto</span><div class="sales-search-wrap"><span aria-hidden="true">⌕</span><input id="productSearch" type="search" autocomplete="off" placeholder="Código, nombre o marca…"><kbd>⌕</kbd></div></label>
-                <label class="sales-field sales-quantity-field" for="productSearchQty"><span>Cantidad</span><input id="productSearchQty" type="number" min="1" step="1" value="1"></label>
-              </div>
-              <div id="productSearchResults" class="sales-search-results" aria-live="polite"><p class="sales-search-hint">Escribí al menos 2 caracteres para buscar en el catálogo.</p></div>
-              <div class="sales-cart-heading"><strong>Detalle agregado</strong><span id="cartItemCount">0 unidades</span></div>
-              <div id="saleItemsList" class="sales-cart-list"><p class="sales-empty-state">Todavía no agregaste productos.</p></div>
-              <div class="sales-shipping-control">
-                <label class="sales-shipping-check" for="shippingIncluded"><input id="shippingIncluded" type="checkbox"><span><strong>Agregar envío</strong><small>El monto se suma después de los descuentos.</small></span></label>
-                <label id="shippingCostWrap" class="sales-shipping-cost hidden"><span>Precio del envío</span><div><b>₡</b><input id="shippingCost" type="number" min="0" max="99999999" step="1" value="0" inputmode="numeric" placeholder="0" aria-label="Precio del envío en colones"></div></label>
-              </div>
-              <div class="sales-discount-adjustment">
-                <label class="sales-discount-toggle" for="saleDiscountEnabled"><input id="saleDiscountEnabled" type="checkbox"><span><strong>Aplicar descuento adicional</strong><small>Opcional · después de las promociones del producto</small></span></label>
-                <div id="saleDiscountFields" class="sales-inline-discount hidden"><select id="saleDiscountType" aria-label="Tipo de descuento"><option value="amount">₡ Monto</option><option value="percent">% Porcentaje</option></select><input id="saleDiscountValue" type="number" min="0" step="0.01" value="0" placeholder="0" aria-label="Valor del descuento"></div>
-              </div>
-              <div class="sales-price-breakdown" id="salePriceBreakdown">
-                <div class="sales-price-row"><span id="saleGrossSubtotalLabel">Subtotal de productos</span><strong id="saleGrossSubtotal">₡0</strong></div>
-                <div class="sales-price-row discount-row hidden" id="saleProductDiscountRow"><span>Descuento en productos</span><strong id="saleProductDiscount">- ₡0</strong></div>
-                <div class="sales-price-row sales-promo-subtotal-row hidden" id="salePromoSubtotalRow"><span>Subtotal con promociones</span><strong id="salePromoSubtotal">₡0</strong></div>
-                <div class="sales-price-row discount-row hidden" id="saleExtraDiscountRow"><span>Descuento adicional</span><strong id="saleExtraDiscount">- ₡0</strong></div>
-                <div class="sales-price-row sales-shipping-line hidden" id="saleShippingRow"><span>Envío</span><strong id="saleShippingAmount">₡0</strong></div>
-                <div class="sales-price-row sales-adjusted-subtotal"><span>Subtotal</span><strong id="saleAdjustedSubtotal">₡0</strong></div>
-                <div class="sales-price-row sales-price-total"><span>Total</span><strong id="saleTotal">₡0</strong></div>
-                <small>Montos en colones costarricenses (CRC). Solo se muestran descuentos y envío cuando corresponden.</small>
-              </div>
-            </section>
-
-            <section class="sales-form-block">
-              <div class="sales-block-heading"><span class="sales-step">02</span><div><h3>Cliente <span class="sales-optional-tag">OPCIONAL</span></h3><p>Seleccioná una ficha existente o continuá como venta ocasional. Para crear o editar clientes, usá el panel Clientes.</p></div></div>
+              <div class="sales-block-heading"><span class="sales-step">01</span><div><h3>Cliente <span class="sales-optional-tag">OPCIONAL</span></h3><p>Seleccioná una ficha existente o continuá como venta ocasional. Para crear o editar clientes, usá el panel Clientes.</p></div></div>
               <div class="sales-customer-lookup-card" id="saleCustomerPicker">
                 <div class="sales-customer-search-row" id="customerSearchPanel">
                   <label class="sales-field" for="customerId"><span>Buscar cliente por cédula o nombre</span><input id="customerId" maxlength="100" autocomplete="off" placeholder="Escribí una cédula o nombre…"></label>
@@ -130,13 +86,42 @@
             </section>
 
             <details class="sales-optional-block">
-              <summary><span class="sales-step">03</span><span>Datos del vendedor</span><em>Opcional</em></summary>
+              <summary><span class="sales-step">02</span><span>Datos del vendedor</span><em>Opcional</em></summary>
               <div class="sales-fields-grid three sales-optional-fields">
                 <label class="sales-field"><span>Nombre</span><input id="sellerName" maxlength="160" placeholder="Nombre del vendedor"></label>
                 <label class="sales-field"><span>Identificación</span><input id="sellerId" maxlength="40" placeholder="Opcional"></label>
                 <label class="sales-field"><span>Teléfono o correo</span><input id="sellerContact" maxlength="120" placeholder="Contacto"></label>
               </div>
             </details>
+
+            <section class="sales-form-block">
+              <div class="sales-block-heading"><span class="sales-step">03</span><div><h3>Productos de la venta</h3><p>Buscá por código o nombre del producto.</p></div></div>
+              <div class="sales-product-search-row">
+                <label class="sales-field sales-search-field" for="productSearch"><span>Buscar producto</span><div class="sales-search-wrap"><span aria-hidden="true">⌕</span><input id="productSearch" type="search" autocomplete="off" placeholder="Código, nombre o marca…"><kbd>⌕</kbd></div></label>
+                <label class="sales-field sales-quantity-field" for="productSearchQty"><span>Cantidad</span><input id="productSearchQty" type="number" min="1" step="1" value="1"></label>
+              </div>
+              <div id="productSearchResults" class="sales-search-results" aria-live="polite"><p class="sales-search-hint">Escribí al menos 2 caracteres para buscar en el catálogo.</p></div>
+              <div class="sales-cart-heading"><strong>Detalle agregado</strong><span id="cartItemCount">0 unidades</span></div>
+              <div id="saleItemsList" class="sales-cart-list"><p class="sales-empty-state">Todavía no agregaste productos.</p></div>
+              <div class="sales-shipping-control">
+                <label class="sales-shipping-check" for="shippingIncluded"><input id="shippingIncluded" type="checkbox"><span><strong>Agregar envío</strong><small>El monto se suma después de los descuentos.</small></span></label>
+                <label id="shippingCostWrap" class="sales-shipping-cost hidden"><span>Precio del envío</span><div><b>₡</b><input id="shippingCost" type="number" min="0" max="99999999" step="1" value="0" inputmode="numeric" placeholder="0" aria-label="Precio del envío en colones"></div></label>
+              </div>
+              <div class="sales-discount-adjustment">
+                <label class="sales-discount-toggle" for="saleDiscountEnabled"><input id="saleDiscountEnabled" type="checkbox"><span><strong>Aplicar descuento adicional</strong><small>Opcional · después de las promociones del producto</small></span></label>
+                <div id="saleDiscountFields" class="sales-inline-discount hidden"><select id="saleDiscountType" aria-label="Tipo de descuento"><option value="amount">₡ Monto</option><option value="percent">% Porcentaje</option></select><input id="saleDiscountValue" type="number" min="0" step="0.01" value="0" placeholder="0" aria-label="Valor del descuento"></div>
+              </div>
+              <div class="sales-price-breakdown" id="salePriceBreakdown">
+                <div class="sales-price-row"><span id="saleGrossSubtotalLabel">Subtotal de productos</span><strong id="saleGrossSubtotal">₡0</strong></div>
+                <div class="sales-price-row discount-row hidden" id="saleProductDiscountRow"><span>Descuento en productos</span><strong id="saleProductDiscount">- ₡0</strong></div>
+                <div class="sales-price-row sales-promo-subtotal-row hidden" id="salePromoSubtotalRow"><span>Subtotal con promociones</span><strong id="salePromoSubtotal">₡0</strong></div>
+                <div class="sales-price-row discount-row hidden" id="saleExtraDiscountRow"><span>Descuento adicional</span><strong id="saleExtraDiscount">- ₡0</strong></div>
+                <div class="sales-price-row sales-shipping-line hidden" id="saleShippingRow"><span>Envío</span><strong id="saleShippingAmount">₡0</strong></div>
+                <div class="sales-price-row sales-adjusted-subtotal"><span>Subtotal</span><strong id="saleAdjustedSubtotal">₡0</strong></div>
+                <div class="sales-price-row sales-price-total"><span>Total</span><strong id="saleTotal">₡0</strong></div>
+                <small>Montos en colones costarricenses (CRC). Solo se muestran descuentos y envío cuando corresponden.</small>
+              </div>
+            </section>
 
             <section class="sales-form-block">
               <div class="sales-block-heading"><span class="sales-step">04</span><div><h3>Recibo y pago</h3><p>La operación genera un comprobante comercial interno de Bytech.</p></div></div>
@@ -165,7 +150,7 @@
             <div class="sales-summary-rule"></div>
             <div class="sales-summary-assurance"><span>✓</span><div><strong>Inventario sincronizado</strong><small>El stock se valida nuevamente al registrar la venta.</small></div></div>
           </section>
-          <section class="sales-card sales-help-card"><span class="sales-help-icon">PDF</span><h3>Recibo comercial de Bytech</h3><p>El PDF incluye el logo oficial, los datos del cliente, vendedor (si se indica), productos, pago y consecutivo de la venta.</p><div class="sales-help-divider"></div><small>Las ventas anuladas permanecen en el historial y el inventario se restaura mediante una operación protegida.</small></section>
+          <section class="sales-card sales-help-card"><span class="sales-help-icon">PDF</span><h3>Recibo comercial de Bytech</h3><p>El PDF incluye el logo configurado, los datos del cliente, vendedor (si se indica), productos, pago y consecutivo de la venta.</p><div class="sales-help-divider"></div><small>Las ventas anuladas permanecen en el historial y el inventario se restaura mediante una operación protegida.</small></section>
         </aside>
       </div>
     </section>
@@ -248,7 +233,6 @@
   <script src="https://cdn.jsdelivr.net/npm/jspdf-autotable@3.8.4/dist/jspdf.plugin.autotable.min.js"></script>
   <script src="js/config.js"></script>
   <script src="js/supabase-client.js"></script>
-  <script src="js/branding.js"></script>
-  <script src="js/sales-official.js?v=20261226-recibo-clientes-v8"></script>
+  <script src="js/sales-official.js?v=20261228-orden-stock-logo"></script>
 </body>
 </html>
