@@ -1104,34 +1104,30 @@
   }
 
   async function loadReportSales() {
-    const from = $("reportFrom").value;
-    const to = $("reportTo").value;
-    if (from && to && from > to) throw new Error("La fecha inicial no puede ser posterior a la fecha final.");
-    const list = $("salesReportList");
-    list.innerHTML = '<p class="sales-empty-state">Consultando historial completo de ventas…</p>';
+    const list = $("salesInvoiceList");
+    if (list) list.innerHTML = '<p class="sales-empty-state">Consultando historial de facturas…</p>';
     const selectFields = "id,customer_id,receipt_number,created_at,customer_name,customer_identification,customer_email,customer_phone,customer_address,seller_name,seller_identification,seller_contact,payment_method,notes,subtotal,subtotal_after_product_discount,product_discount_total,sale_discount_total,shipping_included,shipping_cost,total,email_sent_at,email_delivery_id,sale_status,cancelled_at,cancelled_by,cancellation_reason,bytech_sale_items(id,product_id,product_code,product_name,product_brand,quantity,unit_price,unit_regular_price,product_discount_total,item_discount_type,item_discount_value,item_discount_total,line_total)";
     const pageSize = 1000;
     const allRows = [];
     let offset = 0;
     reportTruncated = false;
     while (true) {
-      let query = db.from("bytech_sales")
+      const { data, error } = await db.from("bytech_sales")
         .select(selectFields)
         .order("created_at", { ascending: false })
         .order("id", { ascending: false })
         .range(offset, offset + pageSize - 1);
-      const { data, error } = await query;
       if (error) throw error;
       const page = data || [];
       allRows.push(...page);
       if (page.length < pageSize) break;
       offset += pageSize;
-      if (allRows.length % 5000 === 0) setStatus(`Cargando ventas… ${allRows.length.toLocaleString("es-CR")} registros consultados.`, "");
+      if (allRows.length % 5000 === 0) setStatus(`Cargando facturas… ${allRows.length.toLocaleString("es-CR")} registros consultados.`, "");
     }
     reportSalesAll = allRows;
-    $("reportPeriodLabel").textContent = from && to ? `${from} al ${to}` : from ? `Desde ${from}` : to ? `Hasta ${to}` : "Todo el historial";
     $("invoiceCountBadge").textContent = String(reportSalesAll.length);
     renderReport();
+    renderInvoiceList();
   }
 
   // Compatibilidad con botones/atajos de versiones anteriores del panel.
@@ -1156,47 +1152,55 @@
     return { year: get("year"), month: get("month"), day: get("day") };
   }
 
+  function saleLocalDateKey(sale) {
+    const date = costaRicaDateParts(sale.created_at);
+    return `${date.year}-${date.month}-${date.day}`;
+  }
+
   function getReportPeriodSales() {
     const from = $("reportFrom").value;
     const to = $("reportTo").value;
+    if (from && to && from > to) throw new Error("La fecha inicial del análisis no puede ser posterior a la fecha final.");
     return reportSalesAll.filter(sale => {
-      const date = costaRicaDateParts(sale.created_at);
-      const key = `${date.year}-${date.month}-${date.day}`;
+      const key = saleLocalDateKey(sale);
       return (!from || key >= from) && (!to || key <= to);
     });
   }
 
-  function renderInvoices() {
-    if (!$("salesReportList")) return;
+  function renderInvoiceList() {
     const query = $("invoiceSearch").value.trim().toLocaleLowerCase("es");
     const statusFilter = $("invoiceStatusFilter").value;
     const from = $("invoiceFrom").value;
     const to = $("invoiceTo").value;
     if (from && to && from > to) {
-      $("invoiceResultsCount").textContent = "Rango inválido";
-      $("salesReportList").innerHTML = '<p class="sales-empty-state">La fecha inicial no puede ser posterior a la fecha final.</p>';
-      $("reportLimitNote").textContent = "Corregí el rango de fechas para consultar las facturas.";
+      $("invoiceTo").setCustomValidity("La fecha hasta debe ser igual o posterior a la fecha desde.");
+      $("invoiceTo").reportValidity();
       return;
     }
+    $("invoiceTo").setCustomValidity("");
+
     const filtered = reportSalesAll.filter(sale => {
       const status = sale.sale_status || "completed";
       if (statusFilter !== "all" && status !== statusFilter) return false;
-      const date = costaRicaDateParts(sale.created_at);
-      const dateKey = `${date.year}-${date.month}-${date.day}`;
+      const dateKey = saleLocalDateKey(sale);
       if (from && dateKey < from) return false;
       if (to && dateKey > to) return false;
-      const itemsText = (sale.bytech_sale_items || []).map(item => `${item.product_name} ${item.product_code || ""} ${item.product_id || ""}`).join(" ");
-      const haystack = [sale.id, sale.receipt_number, sale.customer_name, sale.customer_identification, sale.customer_email, sale.customer_phone, sale.seller_name, sale.cancellation_reason, dateKey, itemsText].join(" ").toLocaleLowerCase("es");
+      const itemsText = (sale.bytech_sale_items || []).map(item => `${item.product_name || ""} ${item.product_code || ""} ${item.product_id || ""}`).join(" ");
+      const haystack = [sale.id, sale.receipt_number, sale.customer_name, sale.customer_identification, sale.customer_email, sale.customer_phone, sale.seller_name, sale.cancellation_reason, sale.payment_method, itemsText].join(" ").toLocaleLowerCase("es");
       return !query || haystack.includes(query);
     });
-    $("invoiceCountBadge").textContent = String(reportSalesAll.length);
-    $("invoiceResultsCount").textContent = `${filtered.length.toLocaleString("es-CR")} resultados`;
-    const periodLabel = from || to ? `${from || "Inicio"} – ${to || "Hoy"}` : "Todo el historial";
-    $("invoicePeriodLabel").textContent = periodLabel;
+
+    $("invoiceResultsSummary").textContent = `Mostrando ${filtered.length.toLocaleString("es-CR")} de ${reportSalesAll.length.toLocaleString("es-CR")} facturas`;
+    const applied = [];
+    if (query) applied.push(`Búsqueda: “${query}”`);
+    if (from || to) applied.push(`${from || "Inicio"} – ${to || "Actualidad"}`);
+    if (statusFilter !== "all") applied.push(statusFilter === "completed" ? "Completadas" : "Anuladas");
+    $("invoiceFilterState").textContent = applied.length ? applied.join(" · ") : "Sin filtros aplicados";
+
     if (!filtered.length) {
-      $("salesReportList").innerHTML = '<p class="sales-empty-state">No hay facturas que coincidan con los filtros.</p>';
+      $("salesInvoiceList").innerHTML = '<p class="sales-empty-state">No se encontraron facturas con esos criterios. Probá cambiar las fechas o limpiar los filtros.</p>';
     } else {
-      $("salesReportList").innerHTML = filtered.map(sale => {
+      $("salesInvoiceList").innerHTML = filtered.map(sale => {
         const itemUnits = (sale.bytech_sale_items || []).reduce((sum, item) => sum + Number(item.quantity || 0), 0);
         const isCancelled = sale.sale_status === "cancelled";
         const emailTag = sale.email_sent_at ? "Correo enviado" : (sale.customer_email ? "Correo pendiente" : "Sin correo");
@@ -1220,19 +1224,20 @@
         </article>`;
       }).join("");
     }
-    const completed = filtered.filter(sale => (sale.sale_status || "completed") === "completed").length;
-    const cancelled = filtered.filter(sale => sale.sale_status === "cancelled").length;
-    $("reportLimitNote").textContent = `${filtered.length.toLocaleString("es-CR")} facturas visibles · ${completed} completadas · ${cancelled} anuladas. El historial completo se conserva.`;
+    const completed = reportSalesAll.filter(sale => (sale.sale_status || "completed") === "completed").length;
+    const cancelled = reportSalesAll.filter(sale => sale.sale_status === "cancelled").length;
+    $("invoiceLimitNote").textContent = `${reportSalesAll.length.toLocaleString("es-CR")} registros en el historial · ${completed} completadas · ${cancelled} anuladas.`;
   }
 
   function renderReport() {
-    const from = $("reportFrom").value;
-    const to = $("reportTo").value;
-    const periodSales = getReportPeriodSales();
-    $("reportPeriodLabel").textContent = from && to ? `${from} al ${to}` : from ? `Desde ${from}` : to ? `Hasta ${to}` : "Todo el historial";
-    $("reportCountBadge").textContent = String(periodSales.length);
-    const activeSales = periodSales.filter(sale => (sale.sale_status || "completed") === "completed");
-    const cancelledSales = periodSales.filter(sale => sale.sale_status === "cancelled");
+    let reportRows;
+    try { reportRows = getReportPeriodSales(); }
+    catch (error) { setStatus(error.message, "error"); return; }
+    const reportFrom = $("reportFrom").value;
+    const reportTo = $("reportTo").value;
+    $("reportPeriodLabel").textContent = reportFrom && reportTo ? `${reportFrom} al ${reportTo}` : reportFrom ? `Desde ${reportFrom}` : reportTo ? `Hasta ${reportTo}` : "Todo el historial";
+    const activeSales = reportRows.filter(sale => (sale.sale_status || "completed") === "completed");
+    const cancelledSales = reportRows.filter(sale => sale.sale_status === "cancelled");
     const netRevenue = activeSales.reduce((sum, sale) => sum + Number(sale.total || 0), 0);
     const grossSales = activeSales.reduce((sum, sale) => sum + Number(sale.subtotal ?? sale.total ?? 0), 0);
     const saleItems = activeSales.flatMap(sale => sale.bytech_sale_items || []);
@@ -1269,7 +1274,7 @@
       paymentAmounts.set(payment, (paymentAmounts.get(payment) || 0) + Number(sale.total || 0));
     });
     const paymentEntries = [...paymentAmounts.entries()].sort((a, b) => b[1] - a[1]);
-    $("documentBreakdown").innerHTML = breakdownMarkup([["Ventas completadas", activeSales.length], ["Ventas anuladas", cancelledSales.length]], periodSales.length || 1);
+    $("documentBreakdown").innerHTML = breakdownMarkup([["Ventas completadas", activeSales.length], ["Ventas anuladas", cancelledSales.length]], reportRows.length || 1);
     $("paymentBreakdown").innerHTML = breakdownMarkup(paymentEntries, netRevenue, fmtMoney);
     const discountEntries = [
       ["Promociones de catálogo", catalogDiscounts],
@@ -1345,8 +1350,6 @@
     const topSellers = [...sellerSales.entries()].sort((a, b) => b[1].revenue - a[1].revenue).slice(0, 8);
     $("sellerBreakdown").innerHTML = breakdownMarkup(topSellers.map(([name, value]) => [`${name} · ${value.sales} ventas`, value.revenue]), netRevenue, fmtMoney);
 
-    const reportFrom = $("reportFrom").value;
-    const reportTo = $("reportTo").value;
     const periodStart = reportFrom || [...dailySales.keys()].sort()[0] || "";
     const periodEnd = reportTo || [...dailySales.keys()].sort().at(-1) || "";
     const rangeSpan = periodStart && periodEnd ? (Date.parse(`${periodEnd}T12:00:00-06:00`) - Date.parse(`${periodStart}T12:00:00-06:00`)) / 86400000 : 0;
@@ -1367,7 +1370,7 @@
     }
     $("salesTrendBreakdown").innerHTML = breakdownMarkup(trendEntries.slice(-14), Math.max(...trendEntries.map(([, value]) => value), 1), fmtMoney);
 
-    renderInvoices();
+
   }
 
   async function handleReportAction(event) {
@@ -1409,7 +1412,7 @@ Se devolverán las unidades al inventario y la operación quedará en el histori
       try {
         await sendReceiptEmail(sale, button);
         setStatus(`Comprobante enviado a ${sale.customer_email}.`, "success");
-        renderInvoices();
+        renderInvoiceList();
       } catch (error) {
         console.error(error);
         setStatus(`No se pudo enviar el correo: ${error.message || error}`, "error");
@@ -1634,8 +1637,12 @@ Se devolverán las unidades al inventario y la operación quedará en el histori
     return `${$("reportFrom").value || "inicio"}-${$("reportTo").value || "actual"}`;
   }
 
+  function getExportSalesInPeriod() {
+    return getReportPeriodSales();
+  }
+
   function exportSalesHeadersCsv() {
-    const periodSales = getReportPeriodSales();
+    const periodSales = getExportSalesInPeriod();
     if (!periodSales.length) return setStatus("No hay ventas para exportar en el período seleccionado.", "error");
     const headers = ["sale_id", "receipt_number", "created_at", "sale_status", "customer_id", "customer_name", "customer_identification", "customer_email", "customer_phone", "customer_address", "seller_name", "seller_identification", "seller_contact", "payment_method", "subtotal_regular_crc", "subtotal_after_product_discount_crc", "product_discount_total_crc", "sale_discount_total_crc", "shipping_included", "shipping_cost_crc", "total_crc", "email_sent_at", "cancellation_reason", "cancelled_at"];
     const rows = periodSales.map(sale => [
@@ -1651,7 +1658,7 @@ Se devolverán las unidades al inventario y la operación quedará en el histori
   }
 
   function exportSalesLinesCsv() {
-    const periodSales = getReportPeriodSales();
+    const periodSales = getExportSalesInPeriod();
     const rows = periodSales.flatMap(sale => (sale.bytech_sale_items || []).map(item => [
       item.id, sale.id, sale.receipt_number, sale.created_at, sale.sale_status || "completed",
       item.product_id, item.product_code, item.product_name, item.product_brand, item.quantity,
@@ -1741,22 +1748,23 @@ Se devolverán las unidades al inventario y la operación quedará en el histori
     const firstDay = `${today.slice(0, 8)}01`;
     $("reportFrom").value = firstDay;
     $("reportTo").value = today;
+    $("invoiceFrom").value = "";
+    $("invoiceTo").value = "";
     $("todayLabel").textContent = dateOnly.format(now);
   }
 
   async function switchTab(tab) {
-    const isFacturar = tab === "facturar";
     const isInvoices = tab === "facturas";
     const isReports = tab === "reportes";
     const isCustomers = tab === "clientes";
     document.querySelectorAll(".sales-tab").forEach(button => button.classList.toggle("is-active", button.dataset.tab === tab));
-    $("facturarPanel").classList.toggle("is-active", isFacturar);
+    $("facturarPanel").classList.toggle("is-active", !isInvoices && !isReports && !isCustomers);
     $("facturasPanel").classList.toggle("is-active", isInvoices);
     $("reportesPanel").classList.toggle("is-active", isReports);
     $("clientesPanel").classList.toggle("is-active", isCustomers);
-    if ((isReports || isInvoices) && !reportSalesAll.length) {
+    if ((isInvoices || isReports) && !reportSalesAll.length) {
       try { await loadReportSales(); }
-      catch (error) { setStatus(error.message || "No se pudo cargar el historial de facturas.", "error"); }
+      catch (error) { setStatus(error.message || "No se pudo cargar el historial comercial.", "error"); }
     }
     if (isCustomers) {
       try { await loadCustomers(); }
@@ -1840,26 +1848,23 @@ Se devolverán las unidades al inventario y la operación quedará en el histori
     $("clientName").focus();
   });
   $("cancelCustomerEditBtn").addEventListener("click", resetCustomerForm);
-  $("invoiceSearch").addEventListener("input", renderInvoices);
-  $("invoiceStatusFilter").addEventListener("change", renderInvoices);
-  $("invoiceFrom").addEventListener("change", renderInvoices);
-  $("invoiceTo").addEventListener("change", renderInvoices);
-  $("clearInvoiceFilters").addEventListener("click", () => {
-    $("invoiceSearch").value = "";
-    $("invoiceStatusFilter").value = "all";
-    $("invoiceFrom").value = "";
-    $("invoiceTo").value = "";
-    renderInvoices();
+  $("invoiceFiltersForm").addEventListener("submit", event => {
+    event.preventDefault();
+    renderInvoiceList();
   });
-  $("salesReportList").addEventListener("click", handleReportAction);
+  $("clearInvoiceFilters").addEventListener("click", () => {
+    $("invoiceFiltersForm").reset();
+    $("invoiceTo").setCustomValidity("");
+    renderInvoiceList();
+    $("invoiceSearch").focus();
+  });
+  $("salesInvoiceList").addEventListener("click", handleReportAction);
   $("applyReportFilters").addEventListener("click", () => {
-    try {
-      const from = $("reportFrom").value;
-      const to = $("reportTo").value;
-      if (from && to && from > to) throw new Error("La fecha inicial no puede ser posterior a la fecha final.");
-      renderReport();
-      setStatus("Período de reportes actualizado.", "success");
-    } catch (error) { setStatus(error.message || "No se pudo aplicar el período.", "error"); }
+    const from = $("reportFrom").value;
+    const to = $("reportTo").value;
+    if (from && to && from > to) return setStatus("La fecha inicial del análisis no puede ser posterior a la fecha final.", "error");
+    renderReport();
+    setStatus("Análisis actualizado.", "success");
   });
   $("refreshReportsBtn").addEventListener("click", async () => {
     const button = $("refreshReportsBtn");
@@ -1868,8 +1873,19 @@ Se devolverán las unidades al inventario y la operación quedará en el histori
     catch (error) { setStatus(error.message || "No se pudieron actualizar los datos.", "error"); }
     finally { setBusy(button, false); }
   });
-  $("exportSalesLinesCsv").addEventListener("click", exportSalesLinesCsv);
-  $("exportSalesHeadersCsv").addEventListener("click", exportSalesHeadersCsv);
+  $("refreshInvoicesBtn").addEventListener("click", async () => {
+    const button = $("refreshInvoicesBtn");
+    setBusy(button, true, "Actualizando…");
+    try { await loadReportSales(); setStatus("Historial de facturas actualizado.", "success"); }
+    catch (error) { setStatus(error.message || "No se pudo actualizar el historial de facturas.", "error"); }
+    finally { setBusy(button, false); }
+  });
+  $("exportSalesLinesCsv").addEventListener("click", () => {
+    try { exportSalesLinesCsv(); } catch (error) { setStatus(error.message || "No se pudo exportar el detalle de ventas.", "error"); }
+  });
+  $("exportSalesHeadersCsv").addEventListener("click", () => {
+    try { exportSalesHeadersCsv(); } catch (error) { setStatus(error.message || "No se pudo exportar el resumen de ventas.", "error"); }
+  });
   $("exportProductsCsv").addEventListener("click", exportProductsCatalogCsv);
   window.addEventListener("beforeunload", () => {
     if (logoPreviewObjectUrl) URL.revokeObjectURL(logoPreviewObjectUrl);

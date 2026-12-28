@@ -1,0 +1,20 @@
+BYTECH STORE V12.5.3 · FACTURAS Y FILTROS
+
+Esta actualización parte de Bytech Store V12.5.2 y conserva sus funciones existentes.
+
+CAMBIOS
+- Se crea un módulo independiente llamado “Facturas”.
+- El historial de facturas muestra todos los registros, sin limitarse al período del reporte.
+- Los filtros de Facturas se agrupan en una tarjeta: búsqueda, fecha desde, fecha hasta y estado.
+- La búsqueda se ejecuta con Enter o con el botón Buscar.
+- Limpiar filtros restablece búsqueda, fechas y estado.
+- Facturas conserva acciones de descargar PDF, enviar/reenviar correo y anular una venta.
+- Reportes queda dedicado a indicadores y exportaciones; su rango de fechas es independiente.
+
+INSTALACIÓN
+- Publicar la carpeta bytech-store en Netlify.
+- No requiere migración SQL.
+- No reemplaza ni cambia la función Supabase send-receipt de V12.5.1.
+
+NOTA
+La aplicación consulta el historial completo con paginación de 1.000 registros. Los filtros visuales de Facturas se aplican sobre ese historial; los indicadores y CSV usan su propio período de análisis.

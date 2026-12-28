@@ -28,7 +28,6 @@
   let previewObjectUrls = [];
   let logoObjectUrl = "";
   let editingCatalogOption = null;
-  let quickStockProduct = null;
 
   const fields = ["slug", "title", "brand", "parentCategory", "category", "normalPrice", "discountPrice", "stock", "status", "badge", "subtitle", "description", "image", "galleryBase"];
   const form = Object.fromEntries(fields.map(id => [id, $(id)]));
@@ -1019,75 +1018,6 @@
     form.title.select();
   }
 
-  function openQuickStock(productId) {
-    const product = products.find(item => item.id === productId);
-    if (!product) return;
-    quickStockProduct = { id: product.id, stock: Number(product.stock) || 0, title: product.title, slug: product.slug };
-    $("quickStockProductName").textContent = product.title || "Producto";
-    $("quickStockCurrent").textContent = String(quickStockProduct.stock);
-    $("quickStockProductCode").textContent = `Código ${product.slug || "—"}`;
-    $("quickStockValue").value = String(quickStockProduct.stock);
-    status("quickStockStatus", "Ingresá la nueva cantidad disponible.");
-    status("quickStockGlobalStatus", "");
-    const dialog = $("quickStockDialog");
-    if (typeof dialog.showModal === "function") dialog.showModal();
-    else dialog.setAttribute("open", "");
-    window.setTimeout(() => { $("quickStockValue").focus(); $("quickStockValue").select(); }, 30);
-  }
-
-  function closeQuickStockDialog() {
-    const dialog = $("quickStockDialog");
-    if (dialog.open && typeof dialog.close === "function") dialog.close();
-    else dialog.removeAttribute("open");
-    quickStockProduct = null;
-  }
-
-  async function saveQuickStock() {
-    const button = $("saveQuickStockBtn");
-    if (!quickStockProduct) return;
-    const nextStock = Number($("quickStockValue").value);
-    if (!Number.isInteger(nextStock) || nextStock < 0 || nextStock > 999999) {
-      status("quickStockStatus", "Ingresá un número entero entre 0 y 999.999.", "error");
-      $("quickStockValue").focus();
-      return;
-    }
-    if (nextStock === quickStockProduct.stock) {
-      status("quickStockStatus", "La cantidad no cambió.", "success");
-      return;
-    }
-    if (nextStock < quickStockProduct.stock && !window.confirm(`Vas a reducir las existencias de «${quickStockProduct.title}» de ${quickStockProduct.stock} a ${nextStock}. ¿Confirmás el ajuste?`)) return;
-
-    setBusy(button, true, "Actualizando…");
-    status("quickStockStatus", "Guardando nuevas existencias en Supabase…");
-    try {
-      // Control optimista: evita sobrescribir un stock que haya cambiado por una venta concurrente.
-      const { data, error } = await db.from("products")
-        .update({ stock: nextStock })
-        .eq("id", quickStockProduct.id)
-        .eq("stock", quickStockProduct.stock)
-        .select("id,stock")
-        .maybeSingle();
-      if (error) throw error;
-      if (!data) {
-        await loadProducts();
-        const latest = products.find(item => item.id === quickStockProduct.id);
-        if (latest && Number(latest.stock) === quickStockProduct.stock) {
-          throw new Error("Supabase no confirmó la actualización. Revisá que tu usuario administrador tenga permiso UPDATE sobre products.");
-        }
-        throw new Error("El stock cambió mientras editabas (posiblemente por una venta). La lista se actualizó; abrí el ajuste nuevamente.");
-      }
-      const title = quickStockProduct.title;
-      await loadProducts();
-      closeQuickStockDialog();
-      status("quickStockGlobalStatus", `Existencias de «${title}» actualizadas: ${nextStock} unidades.`, "success");
-    } catch (error) {
-      console.error("No se pudo actualizar el stock rápidamente:", error);
-      status("quickStockStatus", error.message || "No se pudieron actualizar las existencias.", "error");
-    } finally {
-      setBusy(button, false);
-    }
-  }
-
   function renderProductList() {
     const list = $("adminProductList");
     const query = $("adminSearch").value.trim().toLocaleLowerCase("es");
@@ -1121,13 +1051,6 @@
       info.append(name, meta);
       const actions = document.createElement("div");
       actions.className = "admin-product-actions";
-      const quickStock = document.createElement("button");
-      quickStock.type = "button";
-      quickStock.className = "stock-quick";
-      quickStock.textContent = "Stock";
-      quickStock.title = `Actualizar existencias de ${product.title}`;
-      quickStock.setAttribute("aria-label", `Actualizar stock de ${product.title}`);
-      quickStock.addEventListener("click", () => openQuickStock(product.id));
       const edit = document.createElement("button");
       edit.type = "button";
       edit.textContent = "Editar";
@@ -1143,7 +1066,7 @@
       del.className = "delete";
       del.textContent = "Eliminar";
       del.addEventListener("click", () => deleteProduct(product.id, product.title));
-      actions.append(quickStock, edit, duplicate, del);
+      actions.append(edit, duplicate, del);
       row.append(info, actions);
       list.appendChild(row);
     });
@@ -1698,12 +1621,6 @@
 
   $("adminSearch").addEventListener("input", renderProductList);
   $("adminStatusFilter").addEventListener("change", renderProductList);
-  $("saveQuickStockBtn").addEventListener("click", () => { void saveQuickStock(); });
-  $("quickStockValue").addEventListener("keydown", event => { if (event.key === "Enter") { event.preventDefault(); void saveQuickStock(); } });
-  $("closeQuickStockDialog").addEventListener("click", closeQuickStockDialog);
-  $("cancelQuickStockBtn").addEventListener("click", closeQuickStockDialog);
-  $("quickStockDialog").addEventListener("click", event => { if (event.target === $("quickStockDialog")) closeQuickStockDialog(); });
-  $("quickStockDialog").addEventListener("close", () => { quickStockProduct = null; });
 
   $("logoFile").addEventListener("change", event => {
     const file = event.target.files[0];
