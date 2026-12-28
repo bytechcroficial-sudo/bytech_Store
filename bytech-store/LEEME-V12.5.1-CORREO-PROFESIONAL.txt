@@ -1,0 +1,37 @@
+BYTECH STORE V12.5.1 — CORREO DE CONFIRMACIÓN PROFESIONAL
+
+BASE
+- Construida directamente sobre la versión válida V12.5.
+- Conserva descuentos compactos por artículo, catálogo, reportes y demás módulos de V12.5.
+
+CAMBIOS EN CORREO
+- Plantilla HTML profesional con identidad visual Bytech.
+- Incluye cliente, número y fecha del comprobante, productos, cantidades, regalías,
+  subtotal, descuentos, envío, total pagado y método de pago.
+- Adjunta el PDF generado por Bytech.
+- Incluye versión de texto plano para clientes de correo que no muestran HTML.
+- Amplía CORS usando los encabezados oficiales actuales del SDK de Supabase.
+- Mejora los errores mostrados en Bytech cuando la Edge Function no está desplegada,
+  la solicitud es bloqueada por CORS o la función devuelve un error HTTP.
+- Si el correo falla, la venta permanece guardada; se puede reenviar desde Reportes.
+- Se conserva la autenticación JWT y la comprobación del usuario en admin_users.
+
+DESPLIEGUE
+1. Publicar la carpeta bytech-store en Netlify solo si se desea actualizar también el frontend.
+2. En Supabase > Edge Functions, crear o abrir la función send-receipt.
+3. Copiar el contenido de supabase/functions/send-receipt/index.ts en el editor de la función
+   y desplegarla. La función debe conservar la verificación JWT habilitada.
+4. En Supabase > Edge Functions > Secrets, configurar:
+   - RESEND_API_KEY: clave API privada de Resend.
+   - RECEIPT_FROM_EMAIL: remitente autorizado, por ejemplo:
+     Bytech Store <ventas@bytech.co.cr> (solo si el dominio remitente está verificado en Resend).
+5. En Resend, verificar el dominio/remitente y configurar los registros DNS solicitados.
+6. Probar el envío desde Facturar con una venta que tenga correo válido, o usar Reportes > Enviar correo
+   en una venta de prueba ya guardada. No crear una segunda venta para probar el correo.
+7. Si falla, revisar Supabase > Edge Functions > send-receipt > Logs.
+
+IMPORTANTE
+- Netlify no despliega las Edge Functions de Supabase. Son despliegues separados.
+- No se requiere migración SQL.
+- No se puede confirmar el envío real hasta desplegar la función y configurar los secretos de Resend.
+- No pegar RESEND_API_KEY en Netlify ni en js/config.js; debe permanecer en los secretos de Supabase.

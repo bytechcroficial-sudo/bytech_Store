@@ -1,0 +1,27 @@
+BYTECH STORE V12.5.2
+
+NOVEDADES
+
+1. FACTURAS COMO MÓDULO INDEPENDIENTE
+- Se agregó la pestaña Facturas junto a Facturar, Reportes y Clientes.
+- El Registro de operaciones se trasladó a este módulo y cambió a Historial de facturas.
+- Permite buscar por comprobante, cliente, producto, código o fecha.
+- Permite filtrar por estado y rango de fechas.
+- Conserva las acciones existentes: descargar PDF, enviar/re-enviar correo y anular venta.
+- Facturas consulta todo el historial; Reportes conserva su propio período de análisis.
+
+2. ACTUALIZACIÓN RÁPIDA DE STOCK
+- Cada producto del inventario tiene una acción Stock.
+- Abre un cuadro compacto para establecer las existencias actuales.
+- Al reducir el inventario solicita confirmación.
+- Actualiza solo products.stock; no modifica precios, ventas ni detalles históricos.
+- Usa una verificación optimista para no sobrescribir un stock que haya cambiado durante una venta concurrente.
+- No se creó una tabla nueva ni se requiere migración SQL.
+
+INSTALACIÓN
+1. Publicar la carpeta bytech-store completa en Netlify.
+2. No requiere ejecutar SQL en Supabase.
+3. El envío de correos de V12.5.1 y sus requisitos de Edge Function/Resend se conservan.
+
+NOTA
+La acción rápida modifica directamente el stock actual del producto. No crea un historial de movimientos de inventario, porque el esquema actual no dispone de una tabla de movimientos.

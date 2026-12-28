@@ -307,3 +307,19 @@
 @media(max-width:560px){.sales-item-discount-panel{grid-template-columns:minmax(0,1fr) minmax(82px,1fr);width:min(100%,340px)}.sales-item-discount-modes{grid-column:1/-1;width:max-content}.sales-item-discount-panel>button{grid-column:1/-1}.sales-item-discount-help{max-width:300px}}
 .sales-item-discount-controls>.sales-item-discount-toggle{display:inline-flex;align-items:center;gap:7px;min-height:22px;width:max-content;max-width:100%;cursor:pointer;user-select:none}
 .sales-item-discount-controls>.sales-item-discount-toggle>span{color:#9eb4ca;font-size:8px;font-weight:700;line-height:1.3}
+
+
+/* BYTECH V12.5.2 · Módulo independiente de Facturas */
+.sales-invoice-filter-card{margin-bottom:14px;padding:18px 20px}
+.sales-invoice-filter-heading{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:13px}
+.sales-invoice-filter-heading strong{color:#eaf3fb;font:700 13px "Space Grotesk",sans-serif}
+.sales-invoice-filter-heading span{color:#829bb2;font-size:10px}
+.sales-invoice-filters{display:grid;grid-template-columns:minmax(125px,.7fr) minmax(140px,.8fr) minmax(140px,.8fr) minmax(220px,1.5fr) auto;align-items:end;gap:10px}
+.sales-invoice-filters .sales-field{display:grid;gap:6px;min-width:0}
+.sales-invoice-filters .sales-field>span{color:#91a9c0;font-size:10px;font-weight:700}
+.sales-invoice-filters input,.sales-invoice-filters select{width:100%;min-width:0;min-height:40px;padding:0 10px;border:1px solid rgba(145,171,199,.17);border-radius:8px;color:#e8f2fb;background:#091522;font-size:11px}
+.sales-invoice-filters button{min-height:40px;white-space:nowrap}
+.sales-invoices-card{margin-top:0}
+.sales-invoices-card .sales-report-list-heading{margin-bottom:14px}
+@media(max-width:900px){.sales-invoice-filters{grid-template-columns:repeat(2,minmax(0,1fr))}.sales-invoice-search-field{grid-column:1/-1}.sales-invoice-filters button{width:100%}}
+@media(max-width:560px){.sales-invoice-filter-card{padding:14px}.sales-invoice-filters{grid-template-columns:1fr 1fr}.sales-invoice-filters .sales-invoice-search-field{grid-column:1/-1}.sales-invoice-filters button{grid-column:1/-1}.sales-invoice-filter-heading{align-items:flex-start;flex-direction:column}}

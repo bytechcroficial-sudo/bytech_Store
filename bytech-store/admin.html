@@ -10,7 +10,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="css/styles.css?v=20261224-facturacion-oficial">
+  <link rel="stylesheet" href="css/styles.css?v=20261228-v1252-stock-quick">
 </head>
 <body class="admin-body">
   <main class="admin-shell">
@@ -121,6 +121,7 @@
             </summary>
             <div class="admin-disclosure-content">
               <div class="admin-toolbar"><input id="adminSearch" type="search" placeholder="Buscar producto..." aria-label="Buscar producto"><select id="adminStatusFilter" aria-label="Filtrar estado"><option value="all">Todos</option><option value="active">Publicados</option><option value="inactive">Ocultos</option></select></div>
+              <p id="quickStockGlobalStatus" class="admin-status" role="status" aria-live="polite"></p>
               <div id="adminProductList" class="admin-product-list"><p class="admin-hint">Cargando productos...</p></div>
             </div>
           </details>
@@ -224,6 +225,20 @@
           </section>
         </aside>
       </div>
+
+      <dialog id="quickStockDialog" class="admin-stock-dialog" aria-labelledby="quickStockTitle">
+        <div class="admin-stock-dialog-inner">
+          <div class="admin-stock-dialog-heading">
+            <div><p class="eyebrow">INVENTARIO</p><h2 id="quickStockTitle">Actualizar existencias</h2><p id="quickStockProductName" class="admin-stock-product-name">Producto</p></div>
+            <button id="closeQuickStockDialog" class="admin-stock-close" type="button" aria-label="Cerrar">×</button>
+          </div>
+          <div class="admin-stock-current"><span>Stock actual</span><strong id="quickStockCurrent">0</strong><small id="quickStockProductCode">—</small></div>
+          <div class="admin-field admin-stock-new-field"><label for="quickStockValue">Nueva cantidad disponible</label><input id="quickStockValue" type="number" min="0" max="999999" step="1" inputmode="numeric" required></div>
+          <p class="admin-stock-hint">Esta actualización cambia únicamente las existencias del producto. No modifica precios, ventas ni datos del catálogo.</p>
+          <p id="quickStockStatus" class="admin-status" role="status" aria-live="polite"></p>
+          <div class="admin-stock-dialog-actions"><button id="cancelQuickStockBtn" class="admin-button" type="button">Cancelar</button><button id="saveQuickStockBtn" class="admin-button primary" type="button">Guardar stock</button></div>
+        </div>
+      </dialog>
     </section>
   </main>
 
@@ -232,6 +247,6 @@
   <script src="js/config.js"></script>
   <script src="js/supabase-client.js"></script>
   <script src="js/branding.js"></script>
-  <script src="js/admin.js?v=20261228-preservar-product-id-v12"></script>
+  <script src="js/admin.js?v=20261228-v1252-stock-quick"></script>
 </body>
 </html>

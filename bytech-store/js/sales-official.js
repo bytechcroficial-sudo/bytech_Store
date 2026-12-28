@@ -780,12 +780,47 @@
     doc.save(pdfFilename(sale));
   }
 
+  async function getReceiptFunctionError(error) {
+    const context = error?.context;
+    if (context && typeof context.clone === "function") {
+      try {
+        const responseBody = await context.clone().json();
+        if (responseBody?.error) return String(responseBody.error);
+        if (responseBody?.message) return String(responseBody.message);
+      } catch (_) {
+        // La respuesta puede no ser JSON cuando falla la conexión o el preflight CORS.
+      }
+    }
+
+    const message = String(error?.message || error || "Error desconocido.");
+    const errorName = String(error?.name || "");
+    if (errorName === "FunctionsFetchError" || /Failed to send a request to the Edge Function/i.test(message)) {
+      return "No se pudo conectar con la función send-receipt de Supabase. Revisá que esté desplegada en este mismo proyecto y que su CORS permita las solicitudes del navegador. La venta ya quedó registrada; podés reenviar el comprobante desde Reportes cuando se corrija la conexión.";
+    }
+    if (errorName === "FunctionsRelayError") {
+      return "Supabase no pudo dirigir la solicitud a send-receipt. Verificá que la función esté desplegada y revisá sus registros en Edge Functions → send-receipt → Logs.";
+    }
+    if (errorName === "FunctionsHttpError") {
+      return `La función send-receipt respondió con un error: ${message}. Revisá sus registros en Supabase → Edge Functions → send-receipt → Logs.`;
+    }
+    return message;
+  }
+
   async function sendReceiptEmail(sale, button = null) {
     if (!sale.customer_email) throw new Error("Esta venta no tiene correo de cliente registrado.");
     const doc = buildPdf(sale);
     const dataUri = doc.output("datauristring");
     const pdfBase64 = dataUri.slice(dataUri.indexOf(",") + 1);
     if (!pdfBase64 || pdfBase64.length > 7_000_000) throw new Error("El PDF está vacío o supera el tamaño permitido para el envío.");
+    const items = Array.isArray(sale.bytech_sale_items) ? sale.bytech_sale_items : (Array.isArray(sale.items) ? sale.items : []);
+    const emailItems = items.slice(0, 50).map(item => ({
+      name: item.product_name || "Producto",
+      code: item.product_code || "",
+      quantity: Number(item.quantity || 0),
+      lineTotal: Number(item.line_total || 0),
+      isGift: (item.item_discount_type === "percent" && Number(item.item_discount_value || 0) >= 100) ||
+        (Number(item.item_discount_total || 0) > 0 && Number(item.line_total || 0) <= 0)
+    }));
     setBusy(button, true, "Enviando…");
     try {
       const { data, error } = await db.functions.invoke("send-receipt", {
@@ -793,11 +828,19 @@
           recipient: sale.customer_email,
           customerName: sale.customer_name,
           receiptNumber: sale.receipt_number,
+          createdAt: sale.created_at,
+          paymentMethod: sale.payment_method,
+          subtotal: Number(sale.subtotal || 0),
+          discountTotal: Number(sale.product_discount_total || 0) + Number(sale.sale_discount_total || 0),
+          shippingIncluded: Boolean(sale.shipping_included),
+          shippingCost: Number(sale.shipping_cost || 0),
+          total: Number(sale.total || 0),
+          items: emailItems,
           filename: pdfFilename(sale),
           pdfBase64
         }
       });
-      if (error) throw error;
+      if (error) throw new Error(await getReceiptFunctionError(error));
       const deliveryId = data?.id || data?.data?.id || null;
       const sentAt = new Date().toISOString();
       sale.email_sent_at = sentAt;
@@ -1077,12 +1120,6 @@
         .order("created_at", { ascending: false })
         .order("id", { ascending: false })
         .range(offset, offset + pageSize - 1);
-      if (from) query = query.gte("created_at", `${from}T00:00:00-06:00`);
-      if (to) {
-        const [year, month, day] = to.split("-").map(Number);
-        const toExclusive = new Date(Date.UTC(year, month - 1, day + 1, 6, 0, 0));
-        query = query.lt("created_at", toExclusive.toISOString());
-      }
       const { data, error } = await query;
       if (error) throw error;
       const page = data || [];
@@ -1093,7 +1130,7 @@
     }
     reportSalesAll = allRows;
     $("reportPeriodLabel").textContent = from && to ? `${from} al ${to}` : from ? `Desde ${from}` : to ? `Hasta ${to}` : "Todo el historial";
-    $("reportCountBadge").textContent = String(reportSalesAll.length);
+    $("invoiceCountBadge").textContent = String(reportSalesAll.length);
     renderReport();
   }
 
@@ -1119,18 +1156,83 @@
     return { year: get("year"), month: get("month"), day: get("day") };
   }
 
-  function renderReport() {
-    const query = $("reportSearch").value.trim().toLocaleLowerCase("es");
-    const statusFilter = $("reportStatusFilter").value;
+  function getReportPeriodSales() {
+    const from = $("reportFrom").value;
+    const to = $("reportTo").value;
+    return reportSalesAll.filter(sale => {
+      const date = costaRicaDateParts(sale.created_at);
+      const key = `${date.year}-${date.month}-${date.day}`;
+      return (!from || key >= from) && (!to || key <= to);
+    });
+  }
+
+  function renderInvoices() {
+    if (!$("salesReportList")) return;
+    const query = $("invoiceSearch").value.trim().toLocaleLowerCase("es");
+    const statusFilter = $("invoiceStatusFilter").value;
+    const from = $("invoiceFrom").value;
+    const to = $("invoiceTo").value;
+    if (from && to && from > to) {
+      $("invoiceResultsCount").textContent = "Rango inválido";
+      $("salesReportList").innerHTML = '<p class="sales-empty-state">La fecha inicial no puede ser posterior a la fecha final.</p>';
+      $("reportLimitNote").textContent = "Corregí el rango de fechas para consultar las facturas.";
+      return;
+    }
     const filtered = reportSalesAll.filter(sale => {
       const status = sale.sale_status || "completed";
       if (statusFilter !== "all" && status !== statusFilter) return false;
+      const date = costaRicaDateParts(sale.created_at);
+      const dateKey = `${date.year}-${date.month}-${date.day}`;
+      if (from && dateKey < from) return false;
+      if (to && dateKey > to) return false;
       const itemsText = (sale.bytech_sale_items || []).map(item => `${item.product_name} ${item.product_code || ""} ${item.product_id || ""}`).join(" ");
-      const haystack = [sale.id, sale.receipt_number, sale.customer_name, sale.customer_identification, sale.customer_email, sale.customer_phone, sale.seller_name, sale.cancellation_reason, itemsText].join(" ").toLocaleLowerCase("es");
+      const haystack = [sale.id, sale.receipt_number, sale.customer_name, sale.customer_identification, sale.customer_email, sale.customer_phone, sale.seller_name, sale.cancellation_reason, dateKey, itemsText].join(" ").toLocaleLowerCase("es");
       return !query || haystack.includes(query);
     });
-    const activeSales = reportSalesAll.filter(sale => (sale.sale_status || "completed") === "completed");
-    const cancelledSales = reportSalesAll.filter(sale => sale.sale_status === "cancelled");
+    $("invoiceCountBadge").textContent = String(reportSalesAll.length);
+    $("invoiceResultsCount").textContent = `${filtered.length.toLocaleString("es-CR")} resultados`;
+    const periodLabel = from || to ? `${from || "Inicio"} – ${to || "Hoy"}` : "Todo el historial";
+    $("invoicePeriodLabel").textContent = periodLabel;
+    if (!filtered.length) {
+      $("salesReportList").innerHTML = '<p class="sales-empty-state">No hay facturas que coincidan con los filtros.</p>';
+    } else {
+      $("salesReportList").innerHTML = filtered.map(sale => {
+        const itemUnits = (sale.bytech_sale_items || []).reduce((sum, item) => sum + Number(item.quantity || 0), 0);
+        const isCancelled = sale.sale_status === "cancelled";
+        const emailTag = sale.email_sent_at ? "Correo enviado" : (sale.customer_email ? "Correo pendiente" : "Sin correo");
+        const emailButton = !isCancelled && sale.customer_email ? `<button type="button" data-report-action="email" data-sale-id="${esc(sale.id)}">${sale.email_sent_at ? "Reenviar correo" : "Enviar correo"}</button>` : "";
+        const cancelButton = !isCancelled ? `<button class="sales-cancel-button" type="button" data-report-action="cancel" data-sale-id="${esc(sale.id)}">Anular venta</button>` : "";
+        const statusTag = isCancelled ? '<span class="sales-status-tag cancelled">Anulada</span>' : '<span class="sales-status-tag completed">Completada</span>';
+        const cancellationInfo = isCancelled ? `<small class="sales-cancellation-detail">Anulada ${sale.cancelled_at ? `el ${esc(fmtDate(sale.cancelled_at))}` : ""} · Motivo: ${esc(sale.cancellation_reason || "No indicado")}</small>` : "";
+        const discounts = Number(sale.product_discount_total || 0) + Number(sale.sale_discount_total || 0);
+        const discountInfo = discounts > 0.009 ? `<small class="sales-report-discount">Descuentos: ${esc(fmtMoney(discounts))}</small>` : "";
+        const shippingInfo = sale.shipping_included ? `<small class="sales-report-shipping">Envío incluido · ${sale.shipping_cost > 0 ? esc(fmtMoney(sale.shipping_cost)) : "Gratis"}</small>` : "";
+        const sellerInfo = sale.seller_name ? `<small>Vendedor: ${esc(sale.seller_name)}</small>` : "";
+        return `<article class="sales-report-card ${isCancelled ? "is-cancelled" : ""}">
+          <div class="sales-report-main">
+            <div class="sales-report-title"><strong>${esc(sale.receipt_number)}</strong><span class="sales-doc-tag">Recibo comercial</span>${statusTag}</div>
+            <small>${esc(fmtDate(sale.created_at))} · ${esc(sale.customer_name || "Consumidor final")}${sale.customer_identification ? ` · ID ${esc(sale.customer_identification)}` : ""}</small>
+            <small>${itemUnits} ${itemUnits === 1 ? "unidad" : "unidades"} · ${esc(sale.payment_method || "No especificado")} · ${esc(emailTag)}</small>
+            ${sellerInfo}${discountInfo}${shippingInfo}${cancellationInfo}
+            <strong class="sales-report-total">${esc(fmtMoney(sale.total))}</strong>
+          </div>
+          <div class="sales-report-actions"><button type="button" data-report-action="pdf" data-sale-id="${esc(sale.id)}">${isCancelled ? "Descargar PDF anulado" : "Descargar PDF"}</button>${emailButton}${cancelButton}</div>
+        </article>`;
+      }).join("");
+    }
+    const completed = filtered.filter(sale => (sale.sale_status || "completed") === "completed").length;
+    const cancelled = filtered.filter(sale => sale.sale_status === "cancelled").length;
+    $("reportLimitNote").textContent = `${filtered.length.toLocaleString("es-CR")} facturas visibles · ${completed} completadas · ${cancelled} anuladas. El historial completo se conserva.`;
+  }
+
+  function renderReport() {
+    const from = $("reportFrom").value;
+    const to = $("reportTo").value;
+    const periodSales = getReportPeriodSales();
+    $("reportPeriodLabel").textContent = from && to ? `${from} al ${to}` : from ? `Desde ${from}` : to ? `Hasta ${to}` : "Todo el historial";
+    $("reportCountBadge").textContent = String(periodSales.length);
+    const activeSales = periodSales.filter(sale => (sale.sale_status || "completed") === "completed");
+    const cancelledSales = periodSales.filter(sale => sale.sale_status === "cancelled");
     const netRevenue = activeSales.reduce((sum, sale) => sum + Number(sale.total || 0), 0);
     const grossSales = activeSales.reduce((sum, sale) => sum + Number(sale.subtotal ?? sale.total ?? 0), 0);
     const saleItems = activeSales.flatMap(sale => sale.bytech_sale_items || []);
@@ -1167,7 +1269,7 @@
       paymentAmounts.set(payment, (paymentAmounts.get(payment) || 0) + Number(sale.total || 0));
     });
     const paymentEntries = [...paymentAmounts.entries()].sort((a, b) => b[1] - a[1]);
-    $("documentBreakdown").innerHTML = breakdownMarkup([["Ventas completadas", activeSales.length], ["Ventas anuladas", cancelledSales.length]], reportSalesAll.length || 1);
+    $("documentBreakdown").innerHTML = breakdownMarkup([["Ventas completadas", activeSales.length], ["Ventas anuladas", cancelledSales.length]], periodSales.length || 1);
     $("paymentBreakdown").innerHTML = breakdownMarkup(paymentEntries, netRevenue, fmtMoney);
     const discountEntries = [
       ["Promociones de catálogo", catalogDiscounts],
@@ -1265,34 +1367,7 @@
     }
     $("salesTrendBreakdown").innerHTML = breakdownMarkup(trendEntries.slice(-14), Math.max(...trendEntries.map(([, value]) => value), 1), fmtMoney);
 
-    if (!filtered.length) {
-      $("salesReportList").innerHTML = '<p class="sales-empty-state">No hay ventas que coincidan con la búsqueda.</p>';
-    } else {
-      $("salesReportList").innerHTML = filtered.map(sale => {
-        const itemUnits = (sale.bytech_sale_items || []).reduce((sum, item) => sum + Number(item.quantity || 0), 0);
-        const isCancelled = sale.sale_status === "cancelled";
-        const emailTag = sale.email_sent_at ? "Correo enviado" : (sale.customer_email ? "Correo pendiente" : "Sin correo");
-        const emailButton = !isCancelled && sale.customer_email ? `<button type="button" data-report-action="email" data-sale-id="${esc(sale.id)}">${sale.email_sent_at ? "Reenviar correo" : "Enviar correo"}</button>` : "";
-        const cancelButton = !isCancelled ? `<button class="sales-cancel-button" type="button" data-report-action="cancel" data-sale-id="${esc(sale.id)}">Anular venta</button>` : "";
-        const statusTag = isCancelled ? '<span class="sales-status-tag cancelled">Anulada</span>' : '<span class="sales-status-tag completed">Completada</span>';
-        const cancellationInfo = isCancelled ? `<small class="sales-cancellation-detail">Anulada ${sale.cancelled_at ? `el ${esc(fmtDate(sale.cancelled_at))}` : ""} · Motivo: ${esc(sale.cancellation_reason || "No indicado")}</small>` : "";
-        const discounts = Number(sale.product_discount_total || 0) + Number(sale.sale_discount_total || 0);
-        const discountInfo = discounts > 0.009 ? `<small class="sales-report-discount">Descuentos: ${esc(fmtMoney(discounts))}</small>` : "";
-        const shippingInfo = sale.shipping_included ? `<small class="sales-report-shipping">Envío incluido · ${sale.shipping_cost > 0 ? esc(fmtMoney(sale.shipping_cost)) : "Gratis"}</small>` : "";
-        const sellerInfo = sale.seller_name ? `<small>Vendedor: ${esc(sale.seller_name)}</small>` : "";
-        return `<article class="sales-report-card ${isCancelled ? "is-cancelled" : ""}">
-          <div class="sales-report-main">
-            <div class="sales-report-title"><strong>${esc(sale.receipt_number)}</strong><span class="sales-doc-tag">Recibo comercial</span>${statusTag}</div>
-            <small>${esc(fmtDate(sale.created_at))} · ${esc(sale.customer_name || "Consumidor final")}${sale.customer_identification ? ` · ID ${esc(sale.customer_identification)}` : ""}</small>
-            <small>${itemUnits} ${itemUnits === 1 ? "unidad" : "unidades"} · ${esc(sale.payment_method || "No especificado")} · ${esc(emailTag)}</small>
-            ${sellerInfo}${discountInfo}${shippingInfo}${cancellationInfo}
-            <strong class="sales-report-total">${esc(fmtMoney(sale.total))}</strong>
-          </div>
-          <div class="sales-report-actions"><button type="button" data-report-action="pdf" data-sale-id="${esc(sale.id)}">${isCancelled ? "Descargar PDF anulado" : "Descargar PDF"}</button>${emailButton}${cancelButton}</div>
-        </article>`;
-      }).join("");
-    }
-    $("reportLimitNote").textContent = `${reportSalesAll.length.toLocaleString("es-CR")} ${reportSalesAll.length === 1 ? "registro" : "registros"} en el historial · ${activeSales.length} completadas · ${cancelledSales.length} anuladas. Los indicadores excluyen ventas anuladas.`;
+    renderInvoices();
   }
 
   async function handleReportAction(event) {
@@ -1334,7 +1409,7 @@ Se devolverán las unidades al inventario y la operación quedará en el histori
       try {
         await sendReceiptEmail(sale, button);
         setStatus(`Comprobante enviado a ${sale.customer_email}.`, "success");
-        renderReport();
+        renderInvoices();
       } catch (error) {
         console.error(error);
         setStatus(`No se pudo enviar el correo: ${error.message || error}`, "error");
@@ -1560,9 +1635,10 @@ Se devolverán las unidades al inventario y la operación quedará en el histori
   }
 
   function exportSalesHeadersCsv() {
-    if (!reportSalesAll.length) return setStatus("No hay ventas para exportar en el período seleccionado.", "error");
+    const periodSales = getReportPeriodSales();
+    if (!periodSales.length) return setStatus("No hay ventas para exportar en el período seleccionado.", "error");
     const headers = ["sale_id", "receipt_number", "created_at", "sale_status", "customer_id", "customer_name", "customer_identification", "customer_email", "customer_phone", "customer_address", "seller_name", "seller_identification", "seller_contact", "payment_method", "subtotal_regular_crc", "subtotal_after_product_discount_crc", "product_discount_total_crc", "sale_discount_total_crc", "shipping_included", "shipping_cost_crc", "total_crc", "email_sent_at", "cancellation_reason", "cancelled_at"];
-    const rows = reportSalesAll.map(sale => [
+    const rows = periodSales.map(sale => [
       sale.id, sale.receipt_number, sale.created_at, sale.sale_status || "completed", sale.customer_id,
       sale.customer_name, sale.customer_identification, sale.customer_email, sale.customer_phone, sale.customer_address,
       sale.seller_name, sale.seller_identification, sale.seller_contact, sale.payment_method,
@@ -1575,7 +1651,8 @@ Se devolverán las unidades al inventario y la operación quedará en el histori
   }
 
   function exportSalesLinesCsv() {
-    const rows = reportSalesAll.flatMap(sale => (sale.bytech_sale_items || []).map(item => [
+    const periodSales = getReportPeriodSales();
+    const rows = periodSales.flatMap(sale => (sale.bytech_sale_items || []).map(item => [
       item.id, sale.id, sale.receipt_number, sale.created_at, sale.sale_status || "completed",
       item.product_id, item.product_code, item.product_name, item.product_brand, item.quantity,
       item.unit_price, item.unit_regular_price, Number(item.unit_regular_price || 0) * Number(item.quantity || 0),
@@ -1668,15 +1745,18 @@ Se devolverán las unidades al inventario y la operación quedará en el histori
   }
 
   async function switchTab(tab) {
+    const isFacturar = tab === "facturar";
+    const isInvoices = tab === "facturas";
     const isReports = tab === "reportes";
     const isCustomers = tab === "clientes";
     document.querySelectorAll(".sales-tab").forEach(button => button.classList.toggle("is-active", button.dataset.tab === tab));
-    $("facturarPanel").classList.toggle("is-active", !isReports && !isCustomers);
+    $("facturarPanel").classList.toggle("is-active", isFacturar);
+    $("facturasPanel").classList.toggle("is-active", isInvoices);
     $("reportesPanel").classList.toggle("is-active", isReports);
     $("clientesPanel").classList.toggle("is-active", isCustomers);
-    if (isReports && !reportSalesAll.length) {
+    if ((isReports || isInvoices) && !reportSalesAll.length) {
       try { await loadReportSales(); }
-      catch (error) { setStatus(error.message || "No se pudo cargar el reporte.", "error"); }
+      catch (error) { setStatus(error.message || "No se pudo cargar el historial de facturas.", "error"); }
     }
     if (isCustomers) {
       try { await loadCustomers(); }
@@ -1760,12 +1840,26 @@ Se devolverán las unidades al inventario y la operación quedará en el histori
     $("clientName").focus();
   });
   $("cancelCustomerEditBtn").addEventListener("click", resetCustomerForm);
-  $("reportSearch").addEventListener("input", renderReport);
-  $("reportStatusFilter").addEventListener("change", renderReport);
+  $("invoiceSearch").addEventListener("input", renderInvoices);
+  $("invoiceStatusFilter").addEventListener("change", renderInvoices);
+  $("invoiceFrom").addEventListener("change", renderInvoices);
+  $("invoiceTo").addEventListener("change", renderInvoices);
+  $("clearInvoiceFilters").addEventListener("click", () => {
+    $("invoiceSearch").value = "";
+    $("invoiceStatusFilter").value = "all";
+    $("invoiceFrom").value = "";
+    $("invoiceTo").value = "";
+    renderInvoices();
+  });
   $("salesReportList").addEventListener("click", handleReportAction);
-  $("applyReportFilters").addEventListener("click", async () => {
-    try { await loadReportSales(); setStatus("Reporte actualizado.", "success"); }
-    catch (error) { setStatus(error.message || "No se pudo aplicar el período.", "error"); }
+  $("applyReportFilters").addEventListener("click", () => {
+    try {
+      const from = $("reportFrom").value;
+      const to = $("reportTo").value;
+      if (from && to && from > to) throw new Error("La fecha inicial no puede ser posterior a la fecha final.");
+      renderReport();
+      setStatus("Período de reportes actualizado.", "success");
+    } catch (error) { setStatus(error.message || "No se pudo aplicar el período.", "error"); }
   });
   $("refreshReportsBtn").addEventListener("click", async () => {
     const button = $("refreshReportsBtn");

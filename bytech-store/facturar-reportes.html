@@ -5,12 +5,12 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="robots" content="noindex, nofollow, noarchive">
   <meta name="theme-color" content="#070b14">
-  <title>Facturar y Reportes | Bytech Costa Rica</title>
+  <title>Gestión comercial | Bytech Costa Rica</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="css/styles.css?v=20261224-facturacion-oficial">
-  <link rel="stylesheet" href="css/sales-module.css?v=20261228-descuento-articulo-v124">
+  <link rel="stylesheet" href="css/styles.css?v=20261228-v1252-facturas">
+  <link rel="stylesheet" href="css/sales-module.css?v=20261228-v1252-facturas">
 </head>
 <body class="sales-module-body">
   <main class="sales-workspace">
@@ -27,14 +27,15 @@
     <section class="sales-page-heading">
       <div>
         <p class="sales-eyebrow">ADMINISTRACIÓN / CONTROL COMERCIAL</p>
-        <h1>Facturar <span>y Reportes.</span></h1>
-        <p>Registrá las ventas, emití comprobantes comerciales y mantené el control de tus operaciones.</p>
+        <h1>Gestión <span>comercial.</span></h1>
+        <p>Registrá ventas, administrá facturas, atendé clientes y analizá los resultados de Bytech.</p>
       </div>
       <div class="sales-date-chip"><span>BYTECH COSTA RICA</span><strong id="todayLabel">—</strong></div>
     </section>
 
     <nav class="sales-tabs" aria-label="Secciones de facturación">
       <button class="sales-tab is-active" type="button" data-tab="facturar"><span class="sales-tab-icon">＋</span> Facturar</button>
+      <button class="sales-tab" type="button" data-tab="facturas"><span class="sales-tab-icon">▧</span> Facturas <span id="invoiceCountBadge" class="sales-tab-count">—</span></button>
       <button class="sales-tab" type="button" data-tab="reportes"><span class="sales-tab-icon">▤</span> Reportes <span id="reportCountBadge" class="sales-tab-count">—</span></button>
       <button class="sales-tab" type="button" data-tab="clientes"><span class="sales-tab-icon">♙</span> Clientes <span id="customersCountBadge" class="sales-tab-count">—</span></button>
     </nav>
@@ -156,6 +157,28 @@
       </div>
     </section>
 
+    <section id="facturasPanel" class="sales-tab-panel" aria-labelledby="facturasTitle">
+      <div class="sales-panel-heading">
+        <div><p class="sales-eyebrow">DOCUMENTOS DE VENTA</p><h2 id="facturasTitle">Facturas</h2><p>Consultá, descargá, reenviá por correo o anulá los comprobantes registrados.</p></div>
+        <span id="invoicePeriodLabel" class="sales-secure-chip">Todo el historial</span>
+      </div>
+      <section class="sales-card sales-invoice-filter-card">
+        <div class="sales-invoice-filter-heading"><strong>Buscar facturas</strong><span id="invoiceResultsCount">—</span></div>
+        <div class="sales-report-list-filters sales-invoice-filters">
+          <label class="sales-field"><span>Estado</span><select id="invoiceStatusFilter" aria-label="Filtrar facturas por estado"><option value="all">Todas</option><option value="completed">Completadas</option><option value="cancelled">Anuladas</option></select></label>
+          <label class="sales-field"><span>Desde</span><input id="invoiceFrom" type="date" aria-label="Fecha inicial de facturas"></label>
+          <label class="sales-field"><span>Hasta</span><input id="invoiceTo" type="date" aria-label="Fecha final de facturas"></label>
+          <label class="sales-field sales-invoice-search-field"><span>Buscar</span><input id="invoiceSearch" type="search" placeholder="Comprobante, cliente, producto o código…" aria-label="Buscar facturas"></label>
+          <button id="clearInvoiceFilters" class="sales-secondary-button" type="button">Limpiar filtros</button>
+        </div>
+      </section>
+      <section class="sales-card sales-report-list-card sales-invoices-card">
+        <div class="sales-report-list-heading"><div><strong>Historial de facturas</strong><p>Acceso directo a cada comprobante y a su estado de envío.</p></div></div>
+        <div id="salesReportList" class="sales-report-list"><p class="sales-empty-state">Cargando facturas...</p></div>
+        <p id="reportLimitNote" class="sales-report-footnote"></p>
+      </section>
+    </section>
+
     <section id="clientesPanel" class="sales-tab-panel" aria-labelledby="clientesTitle">
       <div class="sales-panel-heading">
         <div><p class="sales-eyebrow">BASE DE CLIENTES</p><h2 id="clientesTitle">Clientes</h2><p>Consultá, registrá y actualizá los datos de tus clientes sin salir de Facturar y Reportes.</p></div>
@@ -233,11 +256,6 @@
         <section class="sales-card sales-breakdown-card"><div class="sales-breakdown-heading"><strong>Tendencia de ingresos</strong><small>Por día o por mes según el período consultado · ventas completadas</small></div><div id="salesTrendBreakdown" class="sales-breakdown-list"></div></section>
       </div>
 
-      <section class="sales-card sales-report-list-card">
-        <div class="sales-report-list-heading"><div><strong>Registro de operaciones</strong><p>Historial administrativo con acceso a cada comprobante.</p></div><div class="sales-report-list-filters"><select id="reportStatusFilter" aria-label="Filtrar por estado"><option value="all">Todas las ventas</option><option value="completed">Completadas</option><option value="cancelled">Anuladas</option></select><input id="reportSearch" type="search" placeholder="Recibo, ID de venta, producto, ID de producto, cliente o vendedor…" aria-label="Buscar ventas por recibo, producto, cliente, ID o vendedor"></div></div>
-        <div id="salesReportList" class="sales-report-list"><p class="sales-empty-state">Cargando registros...</p></div>
-        <p id="reportLimitNote" class="sales-report-footnote"></p>
-      </section>
       
     </section>
 
@@ -249,6 +267,6 @@
   <script src="https://cdn.jsdelivr.net/npm/jspdf-autotable@3.8.4/dist/jspdf.plugin.autotable.min.js"></script>
   <script src="js/config.js"></script>
   <script src="js/supabase-client.js"></script>
-  <script src="js/sales-official.js?v=20261228-descuento-por-articulo-v124"></script>
+  <script src="js/sales-official.js?v=20261228-v1252-facturas"></script>
 </body>
 </html>
