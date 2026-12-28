@@ -47,9 +47,26 @@
     custom: { enabled: false, type: "products", eyebrow: "BYTECH", title: "Una selección", accent: "especial.", subtitle: "", body: "", product_ids: [], link_text: "", link_url: "" },
     brands: { enabled: false, eyebrow: "MARCAS DISPONIBLES", title: "Marcas", accent: "seleccionadas.", subtitle: "Una selección de marcas disponibles en Bytech.", brand_names: [], max_items: 6 },
     about: { enabled: true, eyebrow: "BYTECH COSTA RICA", title: "La tecnología correcta", accent: "hace la diferencia.", subtitle: "¿Tenés dudas sobre un producto? Escribinos y te ayudamos a elegir lo que mejor se adapte a vos.", link_text: "Hablemos por WhatsApp" },
+    purchase_info: {
+      enabled: true, eyebrow: "ANTES DE CONFIRMAR", title: "Comprá con información", accent: "clara.",
+      subtitle: "Te acompañamos para que conozcás los detalles importantes de tu compra antes de realizar el pedido.",
+      button_text: "Consultar por WhatsApp", button_url: "",
+      cards: [
+        { icon: "✓", title: "Disponibilidad", text: "El catálogo muestra productos con existencias. Confirmamos la disponibilidad al coordinar tu pedido." },
+        { icon: "↗", title: "Envíos nacionales", text: "Coordinamos el destino, el costo y el plazo de entrega antes de confirmar la compra." },
+        { icon: "₡", title: "Forma de pago", text: "Consultá por WhatsApp los métodos disponibles para tu pedido antes de realizar el pago." },
+        { icon: "◇", title: "Garantía y cambios", text: "Solicitá las condiciones aplicables al producto y el procedimiento correspondiente antes de comprar." }
+      ],
+      faqs: [
+        { question: "¿Cómo confirmo que el producto sigue disponible?", answer: "Podés agregarlo al carrito y enviarnos el pedido por WhatsApp. Revisaremos la disponibilidad antes de confirmar la operación." },
+        { question: "¿Cuánto cuesta el envío y cuánto tarda?", answer: "El costo y el tiempo estimado dependen de la ubicación y se coordinan contigo antes de confirmar el pedido." },
+        { question: "¿Qué métodos de pago aceptan?", answer: "Escribinos para conocer las opciones de pago vigentes. Te las confirmaremos antes de que realicés cualquier pago." },
+        { question: "¿Cómo funciona la garantía o un cambio?", answer: "Las condiciones pueden variar según el producto. Consultá la cobertura, los plazos y el procedimiento aplicable antes de finalizar la compra." }
+      ]
+    },
     seasonal_theme: "none",
-    section_order: ["blocks", "promotions", "brands", "catalog", "about"],
-    section_visibility: { blocks: true, promotions: true, brands: false, catalog: true, about: true },
+    section_order: ["blocks", "promotions", "brands", "catalog", "purchase_info", "about"],
+    section_visibility: { blocks: true, promotions: true, brands: false, catalog: true, purchase_info: true, about: true },
     blocks: []
   };
   let homepageLayout = JSON.parse(JSON.stringify(DEFAULT_HOMEPAGE_LAYOUT));
@@ -264,17 +281,28 @@
       const saved = JSON.parse(data.value);
       if (!saved || typeof saved !== "object") return;
       homepageLayoutConfigured = true;
-      ["hero", "promotions", "custom", "brands", "about"].forEach(key => {
+      ["hero", "promotions", "custom", "brands", "about", "purchase_info"].forEach(key => {
         if (saved[key] && typeof saved[key] === "object") {
           homepageLayout[key] = { ...homepageLayout[key], ...saved[key] };
         }
       });
       homepageLayout.benefits_enabled = saved.benefits_enabled !== false;
       homepageLayout.seasonal_theme = ["none", "christmas", "autumn", "summer", "spring"].includes(saved.seasonal_theme) ? saved.seasonal_theme : "none";
-      const sectionKeys = ["blocks", "promotions", "brands", "catalog", "about"];
+      const sectionKeys = ["blocks", "promotions", "brands", "catalog", "purchase_info", "about"];
       const savedOrder = Array.isArray(saved.section_order) ? saved.section_order.filter(key => sectionKeys.includes(key)) : [];
-      homepageLayout.section_order = [...new Set([...savedOrder, ...DEFAULT_HOMEPAGE_LAYOUT.section_order])];
+      homepageLayout.section_order = [...new Set(savedOrder)];
+      DEFAULT_HOMEPAGE_LAYOUT.section_order.forEach((key, index) => {
+        if (homepageLayout.section_order.includes(key)) return;
+        const nextKey = DEFAULT_HOMEPAGE_LAYOUT.section_order.slice(index + 1).find(next => homepageLayout.section_order.includes(next));
+        if (nextKey) homepageLayout.section_order.splice(homepageLayout.section_order.indexOf(nextKey), 0, key);
+        else homepageLayout.section_order.push(key);
+      });
       homepageLayout.section_visibility = { ...DEFAULT_HOMEPAGE_LAYOUT.section_visibility, ...(saved.section_visibility && typeof saved.section_visibility === "object" ? saved.section_visibility : {}) };
+      if (saved.purchase_info && typeof saved.purchase_info === "object") {
+        homepageLayout.purchase_info = { ...DEFAULT_HOMEPAGE_LAYOUT.purchase_info, ...saved.purchase_info };
+        homepageLayout.purchase_info.cards = Array.isArray(saved.purchase_info.cards) ? saved.purchase_info.cards.slice(0, 8) : DEFAULT_HOMEPAGE_LAYOUT.purchase_info.cards;
+        homepageLayout.purchase_info.faqs = Array.isArray(saved.purchase_info.faqs) ? saved.purchase_info.faqs.slice(0, 10) : DEFAULT_HOMEPAGE_LAYOUT.purchase_info.faqs;
+      }
       if (!saved.section_visibility && saved.brands?.enabled === true) homepageLayout.section_visibility.brands = true;
       if (Array.isArray(saved.blocks)) {
         homepageLayout.blocks = saved.blocks;
@@ -499,6 +527,7 @@
       promotions: $("ofertas"),
       brands: $("marcas"),
       catalog: $("catalogo"),
+      purchase_info: $("compra-segura"),
       about: $("nosotros")
     };
     const order = Array.isArray(homepageLayout.section_order) ? homepageLayout.section_order : DEFAULT_HOMEPAGE_LAYOUT.section_order;
@@ -637,6 +666,66 @@
     });
   }
 
+  function renderPurchaseConfidence() {
+    if (document.body?.dataset.page !== "home") return;
+    const section = $("compra-segura");
+    if (!section) return;
+    const config = homepageLayout.purchase_info || DEFAULT_HOMEPAGE_LAYOUT.purchase_info;
+    const visible = config.enabled !== false && homepageLayout.section_visibility?.purchase_info !== false;
+    section.hidden = !visible;
+    document.querySelectorAll('a[href="#compra-segura"], a[href="index.html#compra-segura"]').forEach(link => { link.hidden = !visible; });
+    if (!visible) return;
+
+    applyHomeHeading("purchaseConfidence", config);
+    const button = $("purchaseConfidenceLink");
+    const buttonText = String(config.button_text || "").trim();
+    const configuredUrl = String(config.button_url || "").trim();
+    const whatsappUrl = String(socialConfig.whatsapp || "").trim();
+    const buttonUrl = configuredUrl || whatsappUrl;
+    if (button) {
+      button.hidden = !buttonText || !buttonUrl || !/^https:\/\//i.test(buttonUrl);
+      button.href = button.hidden ? "#" : buttonUrl;
+      button.textContent = buttonText ? `${buttonText} ↗` : "";
+      if (buttonUrl && /^https:\/\//i.test(buttonUrl)) {
+        button.target = "_blank";
+        button.rel = "noopener noreferrer";
+      }
+    }
+
+    const cards = $("purchaseConfidenceCards");
+    if (cards) {
+      cards.replaceChildren();
+      (Array.isArray(config.cards) ? config.cards : []).slice(0, 8).forEach(item => {
+        if (!item || (!String(item.title || "").trim() && !String(item.text || "").trim())) return;
+        const article = document.createElement("article");
+        article.className = "purchase-confidence-card";
+        const icon = textElement("span", "purchase-confidence-icon", String(item.icon || "◇").slice(0, 5));
+        icon.setAttribute("aria-hidden", "true");
+        const copy = document.createElement("div");
+        if (String(item.title || "").trim()) copy.appendChild(textElement("h3", "", String(item.title).trim()));
+        if (String(item.text || "").trim()) copy.appendChild(textElement("p", "", String(item.text).trim()));
+        article.append(icon, copy);
+        cards.appendChild(article);
+      });
+    }
+
+    const faq = $("purchaseConfidenceFaq");
+    if (faq) {
+      faq.replaceChildren();
+      (Array.isArray(config.faqs) ? config.faqs : []).slice(0, 10).forEach(item => {
+        const question = String(item?.question || "").trim();
+        const answer = String(item?.answer || "").trim();
+        if (!question || !answer) return;
+        const details = document.createElement("details");
+        const summary = textElement("summary", "", question);
+        const paragraph = textElement("p", "", answer);
+        details.append(summary, paragraph);
+        faq.appendChild(details);
+      });
+      faq.hidden = faq.childElementCount === 0;
+    }
+  }
+
   function renderHomeShowcases() {
     const aboutEnabled = homepageLayout.about?.enabled !== false;
     document.querySelectorAll('a[href="index.html#nosotros"], a[href="#nosotros"]').forEach(link => { link.hidden = !aboutEnabled; });
@@ -750,8 +839,13 @@
       if (navLink) navLink.hidden = brandSection.hidden;
       if (footerLink) footerLink.hidden = brandSection.hidden;
     }
+    renderPurchaseConfidence();
     const catalogSection = $("catalogo");
-    if (catalogSection) catalogSection.hidden = homepageLayout.section_visibility?.catalog === false;
+    const showCatalog = homepageLayout.section_visibility?.catalog !== false;
+    if (catalogSection) catalogSection.hidden = !showCatalog;
+    // Evita dejar accesos que llevan a una sección oculta. Las categorías y la búsqueda
+    // siguen disponibles como vías alternativas para descubrir productos.
+    document.querySelectorAll('a[href="#catalogo"]').forEach(link => { link.hidden = !showCatalog; });
     arrangeHomepageSections();
   }
 

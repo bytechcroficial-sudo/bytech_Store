@@ -3393,3 +3393,23 @@ body[data-page="category"] .category-toolbar .catalog-reset-button {
   #dashboardSection > .admin-topbar .admin-top-actions { width: 100%; justify-content: flex-start; }
   #dashboardSection > .admin-topbar .admin-top-actions .admin-button { flex: 1 1 auto; text-align: center; }
 }
+
+
+/* Editor del módulo público "Antes de confirmar". */
+.homepage-purchase-info-editor-group { display: grid; gap: 10px; margin-top: 18px; padding-top: 16px; border-top: 1px solid rgba(148,173,201,.13); }
+.homepage-purchase-info-editor-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.homepage-purchase-info-editor-heading > div { display: grid; gap: 4px; }
+.homepage-purchase-info-editor-heading strong { color: #e8f2fa; font-size: 12px; }
+.homepage-purchase-info-editor-heading small { color: var(--muted); font-size: 10px; }
+.homepage-purchase-info-editor-list { display: grid; gap: 10px; }
+.homepage-purchase-info-entry { display: grid; gap: 12px; padding: 14px; border: 1px solid rgba(148,173,201,.13); border-radius: 12px; background: rgba(5,15,26,.38); }
+.homepage-purchase-info-entry-header { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.homepage-purchase-info-entry-header strong { color: #dce9f4; font-size: 11px; }
+.homepage-purchase-info-entry .homepage-editor-fields { gap: 10px; }
+.homepage-purchase-info-entry .homepage-editor-field textarea { min-height: 76px; }
+.homepage-purchase-info-editor-group > .admin-button { width: fit-content; }
+@media (max-width: 700px) {
+  .homepage-purchase-info-editor-heading { align-items: flex-start; flex-direction: column; }
+  .homepage-purchase-info-entry .homepage-editor-fields { grid-template-columns: minmax(0,1fr); }
+  .homepage-purchase-info-editor-group > .admin-button { width: 100%; }
+}

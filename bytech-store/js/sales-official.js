@@ -1438,13 +1438,16 @@ Se devolverán las unidades al inventario y la operación quedará en el histori
     const button = $("exportProductsCsv");
     setBusy(button, true, "Consultando catálogo…");
     try {
-      const fields = "id,slug,title,brand,brand_id,parent_category,parent_category_id,category,category_id,price,normal_price,discount_price,discount_percentage,stock,status,badge,subtitle,description,image,images,gallery_base,whatsapp_text,features,created_at,updated_at";
+      // Tabla maestra compacta: conserva el product_id para relacionarla con ventas-detalle.
+      // Se omiten imágenes, galerías, características, textos de WhatsApp y metadatos internos.
+      const fields = "id,slug,title,brand,parent_category,category,price,normal_price,discount_price,discount_percentage,stock,status";
       const pageSize = 1000;
       const catalog = [];
       let offset = 0;
       while (true) {
         const { data, error } = await db.from("products")
           .select(fields)
+          .order("title", { ascending: true })
           .order("id", { ascending: true })
           .range(offset, offset + pageSize - 1);
         if (error) throw error;
@@ -1454,18 +1457,43 @@ Se devolverán las unidades al inventario y la operación quedará en el histori
         offset += pageSize;
       }
       if (!catalog.length) throw new Error("No se encontraron productos en el catálogo.");
-      const headers = ["product_id", "slug", "product_name", "brand", "brand_id", "parent_category", "parent_category_id", "category", "category_id", "current_price_crc", "regular_price_crc", "discount_price_crc", "discount_percentage", "stock", "status", "badge", "subtitle", "description", "image", "images_json", "gallery_base", "whatsapp_text", "features_json", "created_at", "updated_at"];
-      const rows = catalog.map(product => [
-        product.id, product.slug, product.title, product.brand, product.brand_id, product.parent_category,
-        product.parent_category_id, product.category, product.category_id, product.price, product.normal_price,
-        product.discount_price, product.discount_percentage, product.stock, product.status, product.badge,
-        product.subtitle, product.description, product.image,
-        JSON.stringify(Array.isArray(product.images) ? product.images : []), product.gallery_base,
-        product.whatsapp_text, JSON.stringify(Array.isArray(product.features) ? product.features : []),
-        product.created_at, product.updated_at
-      ]);
+
+      const headers = [
+        "product_id", "product_code", "product_name", "brand", "parent_category", "category",
+        "regular_price_crc", "discount_price_crc", "current_price_crc", "discount_percentage",
+        "stock_units", "product_status", "available_for_sale"
+      ];
+      const rows = catalog.map(product => {
+        const regularPrice = Number(product.normal_price ?? product.price ?? 0);
+        const discountPrice = product.discount_price == null || product.discount_price === ""
+          ? ""
+          : Number(product.discount_price);
+        const currentPrice = Number(product.price ?? (discountPrice !== "" ? discountPrice : regularPrice));
+        const discountPercentage = product.discount_percentage != null
+          ? Number(product.discount_percentage)
+          : (discountPrice !== "" && regularPrice > 0 && discountPrice < regularPrice
+            ? Math.round(((regularPrice - discountPrice) / regularPrice) * 100)
+            : 0);
+        const stock = Number(product.stock || 0);
+        const active = String(product.status || "active") === "active";
+        return [
+          product.id,
+          product.slug,
+          product.title,
+          product.brand,
+          product.parent_category,
+          product.category,
+          regularPrice,
+          discountPrice,
+          currentPrice,
+          discountPercentage,
+          stock,
+          product.status || "active",
+          active && stock > 0
+        ];
+      });
       downloadCsv(`Bytech-catalogo-productos-${new Date().toISOString().slice(0, 10)}.csv`, headers, rows);
-      setStatus(`Catálogo exportado: ${rows.length.toLocaleString("es-CR")} productos con su ID.`, "success");
+      setStatus(`Catálogo simplificado exportado: ${rows.length.toLocaleString("es-CR")} productos y ${headers.length} columnas.`, "success");
     } catch (error) {
       console.error(error);
       setStatus(error.message || "No se pudo exportar el catálogo de productos.", "error");

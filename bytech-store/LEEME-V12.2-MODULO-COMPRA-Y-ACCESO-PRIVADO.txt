@@ -1,0 +1,28 @@
+BYTECH STORE V12.2 — MÓDULO DE INFORMACIÓN DE COMPRA Y ACCESO ADMINISTRATIVO
+
+CAMBIOS PRINCIPALES
+
+1. El bloque público “ANTES DE CONFIRMAR / Comprá con información clara” ahora es un módulo administrable desde: Administración → Personalizar página principal → Antes de confirmar · Información de compra.
+
+2. El módulo se puede mostrar u ocultar desde el editor o desde “Orden y visibilidad de la portada”. También se puede mover con las flechas para cambiar su posición en la página principal.
+
+3. Se pueden personalizar el texto superior, título, texto resaltado, descripción, texto/enlace del botón, tarjetas informativas e ítems de preguntas frecuentes. Permite hasta ocho tarjetas y diez preguntas. El enlace del botón puede dejarse vacío para utilizar el WhatsApp configurado en Administración → Redes sociales.
+
+4. Al guardar, el módulo se incluye en la confirmación general del orden y visibilidad antes de publicar.
+
+5. Se retiró el enlace visible “Administración” de los pies de página públicos. Las páginas administrativas incluyen meta robots noindex y cabeceras X-Robots-Tag en Netlify para evitar su indexación por motores de búsqueda.
+
+SEGURIDAD
+
+Ocultar los enlaces públicos y evitar la indexación reduce su exposición, pero no reemplaza la autenticación. El panel sigue verificando la sesión de Supabase y la pertenencia del usuario a admin_users. Las políticas RLS de Supabase deben seguir protegiendo las operaciones y datos administrativos. No se agregó una contraseña compartida ni una URL secreta como sustituto de permisos.
+
+INSTALACIÓN
+
+1. Reemplazar el contenido desplegado en Netlify con la carpeta bytech-store de este ZIP.
+2. No requiere migración SQL adicional: la configuración se guarda dentro de la clave existente store_settings.homepage_layout.
+3. Después de publicar, abrir Administración → Personalizar página principal, desplegar “Antes de confirmar” y ajustar textos/tarjetas/preguntas.
+4. En “Orden y visibilidad de la portada”, activar el módulo y colocarlo en la posición deseada. Guardar y confirmar.
+
+VALIDACIÓN REAL
+
+La sintaxis JavaScript y la estructura HTML se revisaron localmente. La lectura/escritura de store_settings debe validarse en el proyecto Supabase conectado después de publicar.

@@ -3,12 +3,13 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="robots" content="noindex, nofollow, noarchive">
   <meta name="theme-color" content="#08111f">
   <title>Personalizar página principal | Bytech</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="css/styles.css?v=20261208-banner-geometria-v13">
+  <link rel="stylesheet" href="css/styles.css?v=20261228-purchase-info-editor-v122">
 </head>
 <body class="admin-body">
   <main class="admin-shell homepage-admin-shell">
@@ -40,15 +41,15 @@
         <p>Agregá banners, colecciones de productos y bloques informativos; ocultá lo que no ocupés y cambiá el orden. Los cambios se guardan en la configuración de Bytech.</p>
       </div>
 
-      <details class="homepage-order-manager">
+      <details class="homepage-order-manager" open>
         <summary>
           <span><strong>Orden y visibilidad de la portada</strong><small>Activá, ocultá y acomodá las secciones principales de la tienda.</small></span>
         </summary>
         <div class="homepage-order-manager-body">
-          <div id="homeSectionOrderList" class="homepage-order-list">
+          <div id="homeSectionOrderList" class="homepage-order-list" aria-live="polite">
             <p class="homepage-picker-empty">Cargando secciones…</p>
           </div>
-          <p class="homepage-editor-note">La portada principal y la franja de beneficios se controlan en sus propios ajustes. El catálogo puede ocultarse, pero los productos seguirán disponibles desde las categorías y la búsqueda.</p>
+          <p class="homepage-editor-note">Primero definí qué secciones querés mostrar y su posición con las flechas. Al guardar, aparecerá una confirmación con el orden y la visibilidad antes de publicar. La portada principal y la franja de beneficios se controlan en sus propios ajustes. Si ocultás el catálogo, los productos seguirán disponibles desde las categorías y la búsqueda.</p>
         </div>
       </details>
 
@@ -119,6 +120,32 @@
           <p class="homepage-editor-note">Podés combinar banners con imagen, colecciones de hasta ocho productos y bloques informativos. El orden de esta lista controla el orden entre estos bloques; aparecerán antes de las promociones y del panel de marcas.</p>
         </section>
 
+        <section class="homepage-editor-card homepage-purchase-info-editor-card">
+          <div class="homepage-editor-card-header">
+            <div><h2>Antes de confirmar · Información de compra</h2><p>Personalizá el módulo que aclara disponibilidad, envíos, pagos, garantías y preguntas frecuentes.</p></div>
+            <label class="homepage-switch"><input id="homePurchaseInfoEnabled" type="checkbox" checked> Mostrar</label>
+          </div>
+          <div class="homepage-editor-fields">
+            <div class="homepage-editor-field"><label for="homePurchaseInfoEyebrow">Texto superior</label><input id="homePurchaseInfoEyebrow" maxlength="70" value="ANTES DE CONFIRMAR"></div>
+            <div class="homepage-editor-field"><label for="homePurchaseInfoButtonText">Texto del botón</label><input id="homePurchaseInfoButtonText" maxlength="70" value="Consultar por WhatsApp"></div>
+            <div class="homepage-editor-field"><label for="homePurchaseInfoTitle">Título</label><input id="homePurchaseInfoTitle" maxlength="90" value="Comprá con información"></div>
+            <div class="homepage-editor-field"><label for="homePurchaseInfoAccent">Texto resaltado</label><input id="homePurchaseInfoAccent" maxlength="70" value="clara."></div>
+            <div class="homepage-editor-field full"><label for="homePurchaseInfoSubtitle">Descripción</label><textarea id="homePurchaseInfoSubtitle" maxlength="260" rows="3">Te acompañamos para que conozcás los detalles importantes de tu compra antes de realizar el pedido.</textarea></div>
+            <div class="homepage-editor-field full"><label for="homePurchaseInfoButtonUrl">Enlace del botón (opcional)</label><input id="homePurchaseInfoButtonUrl" maxlength="500" placeholder="Vacío = usar el WhatsApp configurado en Redes sociales"><small class="admin-hint">Podés dejarlo vacío para usar el WhatsApp configurado en Administración → Redes sociales.</small></div>
+          </div>
+          <div class="homepage-purchase-info-editor-group">
+            <div class="homepage-purchase-info-editor-heading"><div><strong>Tarjetas informativas</strong><small>Ejemplos: disponibilidad, envíos, pago, garantía o cambios.</small></div><span id="purchaseInfoCardsCount" class="homepage-disclosure-meta">0/8 tarjetas</span></div>
+            <div id="purchaseInfoCardsEditor" class="homepage-purchase-info-editor-list"></div>
+            <button class="admin-button" id="addPurchaseInfoCardBtn" type="button">＋ Agregar tarjeta</button>
+          </div>
+          <div class="homepage-purchase-info-editor-group">
+            <div class="homepage-purchase-info-editor-heading"><div><strong>Preguntas frecuentes</strong><small>Respondé dudas comunes antes de que el cliente escriba.</small></div><span id="purchaseInfoFaqCount" class="homepage-disclosure-meta">0/10 preguntas</span></div>
+            <div id="purchaseInfoFaqEditor" class="homepage-purchase-info-editor-list"></div>
+            <button class="admin-button" id="addPurchaseInfoFaqBtn" type="button">＋ Agregar pregunta</button>
+          </div>
+          <p class="homepage-editor-note">Usá información que Bytech pueda cumplir. Los cambios se publican junto con el resto de la portada después de revisar y confirmar.</p>
+        </section>
+
         <section class="homepage-editor-card homepage-about-editor-card">
           <div class="homepage-editor-card-header">
             <div><h2>Sección inferior de contacto</h2><p>Modificá el mensaje que aparece debajo del catálogo o quitá esa sección para dejar la portada más corta.</p></div>
@@ -171,6 +198,6 @@
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="js/config.js"></script>
   <script src="js/supabase-client.js"></script>
-  <script src="js/homepage-admin.js?v=20261208-banner-editor-v12"></script>
+  <script src="js/homepage-admin.js?v=20261228-modulo-compra-acceso-v122"></script>
 </body>
 </html>

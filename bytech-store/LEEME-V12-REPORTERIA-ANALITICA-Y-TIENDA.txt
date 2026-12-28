@@ -49,10 +49,11 @@ El panel Reportes incluye tres exportaciones separadas para modelar datos en Exc
      precio regular, subtotal regular de línea, descuento del producto e importe de línea.
 
 3. CATALOGO-PRODUCTOS
-   - Una fila por producto, incluidos los productos inactivos.
+   - Una fila por producto, incluidos los productos inactivos para proteger las relaciones históricas.
    - product_id corresponde al ID de products.id y coincide con product_id en el detalle.
-   - Incluye slug, nombre, marca, IDs de marca/categoría, categorías, precios actuales,
-     descuento, existencias, estado, descripción, imágenes, características y fechas.
+   - Exportación compacta: product_id, product_code (slug), nombre, marca, categorías,
+     precios, porcentaje de descuento, existencias, estado y available_for_sale.
+   - No incluye imágenes, galerías, características, textos de WhatsApp ni descripciones largas.
 
 RELACIONES RECOMENDADAS
 -----------------------
@@ -103,3 +104,20 @@ INSTALACIÓN / ACTUALIZACIÓN
 No se requiere modificar la RPC de facturación ni volver a ejecutar las migraciones anteriores.
 La consulta real contra tu Supabase, la prueba de la nueva FK y la publicación final en Netlify
 requieren ejecutarse en tus cuentas; no se hicieron desde este entorno.
+
+
+CORRECCIÓN DE CATÁLOGO Y PORTADA (ACTUALIZACIÓN V12.1)
+------------------------------------------------------
+- El CSV del catálogo ahora es una dimensión compacta para Excel/Power BI: product_id,
+  código (slug), nombre, marca, categorías, precios, descuento, existencias, estado y
+  disponibilidad de venta. Se excluyen imágenes, galerías, WhatsApp, características y
+  descripciones extensas.
+- El catálogo incluye productos activos e inactivos para conservar la posibilidad de
+  relacionar ventas históricas por product_id.
+- El panel “Orden y visibilidad de la portada” queda abierto al entrar para facilitar
+  el cambio de posición y el interruptor Mostrar/Ocultar de cada sección, incluido el
+  catálogo principal.
+- Antes de guardar, aparece una confirmación con el orden y la visibilidad seleccionados.
+  Si se cancela, no se envía ningún cambio a Supabase.
+- Al ocultar el catálogo principal, también se ocultan los enlaces directos #catalogo;
+  las categorías y la búsqueda continúan disponibles.

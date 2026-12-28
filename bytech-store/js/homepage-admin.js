@@ -43,9 +43,30 @@
       subtitle: "¿Tenés dudas sobre un producto? Escribinos y te ayudamos a elegir lo que mejor se adapte a vos.",
       link_text: "Hablemos por WhatsApp"
     },
+    purchase_info: {
+      enabled: true,
+      eyebrow: "ANTES DE CONFIRMAR",
+      title: "Comprá con información",
+      accent: "clara.",
+      subtitle: "Te acompañamos para que conozcás los detalles importantes de tu compra antes de realizar el pedido.",
+      button_text: "Consultar por WhatsApp",
+      button_url: "",
+      cards: [
+        { icon: "✓", title: "Disponibilidad", text: "El catálogo muestra productos con existencias. Confirmamos la disponibilidad al coordinar tu pedido." },
+        { icon: "↗", title: "Envíos nacionales", text: "Coordinamos el destino, el costo y el plazo de entrega antes de confirmar la compra." },
+        { icon: "₡", title: "Forma de pago", text: "Consultá por WhatsApp los métodos disponibles para tu pedido antes de realizar el pago." },
+        { icon: "◇", title: "Garantía y cambios", text: "Solicitá las condiciones aplicables al producto y el procedimiento correspondiente antes de comprar." }
+      ],
+      faqs: [
+        { question: "¿Cómo confirmo que el producto sigue disponible?", answer: "Podés agregarlo al carrito y enviarnos el pedido por WhatsApp. Revisaremos la disponibilidad antes de confirmar la operación." },
+        { question: "¿Cuánto cuesta el envío y cuánto tarda?", answer: "El costo y el tiempo estimado dependen de la ubicación y se coordinan contigo antes de confirmar el pedido." },
+        { question: "¿Qué métodos de pago aceptan?", answer: "Escribinos para conocer las opciones de pago vigentes. Te las confirmaremos antes de que realicés cualquier pago." },
+        { question: "¿Cómo funciona la garantía o un cambio?", answer: "Las condiciones pueden variar según el producto. Consultá la cobertura, los plazos y el procedimiento aplicable antes de finalizar la compra." }
+      ]
+    },
     seasonal_theme: "none",
-    section_order: ["blocks", "promotions", "brands", "catalog", "about"],
-    section_visibility: { blocks: true, promotions: true, brands: false, catalog: true, about: true },
+    section_order: ["blocks", "promotions", "brands", "catalog", "purchase_info", "about"],
+    section_visibility: { blocks: true, promotions: true, brands: false, catalog: true, purchase_info: true, about: true },
     blocks: [],
     custom: { enabled: false, type: "products", product_ids: [] }
   };
@@ -56,12 +77,15 @@
   let selectedPromoIds = new Set();
   let selectedBrandNames = new Set();
   let contentBlocks = [];
-  const HOMEPAGE_SECTION_KEYS = ["blocks", "promotions", "brands", "catalog", "about"];
+  let purchaseInfoCards = [];
+  let purchaseInfoFaqs = [];
+  const HOMEPAGE_SECTION_KEYS = ["blocks", "promotions", "brands", "catalog", "purchase_info", "about"];
   const HOMEPAGE_SECTION_LABELS = {
     blocks: ["Bloques personalizados", "Banners, colecciones e información"],
     promotions: ["Promociones destacadas", "Productos con descuento elegidos por vos"],
     brands: ["Marcas favoritas", "Panel opcional de marcas"],
     catalog: ["Catálogo de productos", "Listado principal de la tienda"],
+    purchase_info: ["Antes de confirmar", "Información de compra, pagos, envíos y garantías"],
     about: ["Sección de contacto", "Mensaje y enlace de WhatsApp" ]
   };
   let sectionOrder = [...DEFAULT_LAYOUT.section_order];
@@ -86,9 +110,24 @@
     if (raw.promotions && typeof raw.promotions === "object") layout.promotions = { ...layout.promotions, ...raw.promotions };
     if (raw.brands && typeof raw.brands === "object") layout.brands = { ...layout.brands, ...raw.brands };
     if (raw.about && typeof raw.about === "object") layout.about = { ...layout.about, ...raw.about };
+    if (raw.purchase_info && typeof raw.purchase_info === "object") {
+      layout.purchase_info = { ...layout.purchase_info, ...raw.purchase_info };
+      layout.purchase_info.cards = Array.isArray(raw.purchase_info.cards)
+        ? raw.purchase_info.cards.filter(item => item && typeof item === "object").slice(0, 8).map(item => ({ icon: String(item.icon || "◇").slice(0, 5), title: String(item.title || ""), text: String(item.text || "") }))
+        : layout.purchase_info.cards;
+      layout.purchase_info.faqs = Array.isArray(raw.purchase_info.faqs)
+        ? raw.purchase_info.faqs.filter(item => item && typeof item === "object").slice(0, 10).map(item => ({ question: String(item.question || ""), answer: String(item.answer || "") }))
+        : layout.purchase_info.faqs;
+    }
     layout.seasonal_theme = ["none", "christmas", "autumn", "summer", "spring"].includes(raw.seasonal_theme) ? raw.seasonal_theme : "none";
     const savedOrder = Array.isArray(raw.section_order) ? raw.section_order.filter(key => HOMEPAGE_SECTION_KEYS.includes(key)) : [];
-    layout.section_order = [...new Set([...savedOrder, ...DEFAULT_LAYOUT.section_order])];
+    layout.section_order = [...new Set(savedOrder)];
+    DEFAULT_LAYOUT.section_order.forEach((key, index) => {
+      if (layout.section_order.includes(key)) return;
+      const nextKey = DEFAULT_LAYOUT.section_order.slice(index + 1).find(next => layout.section_order.includes(next));
+      if (nextKey) layout.section_order.splice(layout.section_order.indexOf(nextKey), 0, key);
+      else layout.section_order.push(key);
+    });
     layout.section_visibility = { ...DEFAULT_LAYOUT.section_visibility, ...(raw.section_visibility && typeof raw.section_visibility === "object" ? raw.section_visibility : {}) };
     if (!raw.section_visibility && raw.brands?.enabled === true) layout.section_visibility.brands = true;
 
@@ -915,6 +954,83 @@
     setStatus("Bloque agregado. Personalizalo y guardá los cambios para publicarlo.");
   }
 
+  function makePurchaseInfoTextarea(value, placeholder, onInput) {
+    const textarea = document.createElement("textarea");
+    textarea.value = value || "";
+    textarea.rows = 3;
+    textarea.maxLength = 420;
+    textarea.placeholder = placeholder || "";
+    textarea.addEventListener("input", () => onInput(textarea.value));
+    return textarea;
+  }
+
+  function renderPurchaseInfoEditors() {
+    const cardsContainer = $("purchaseInfoCardsEditor");
+    const faqContainer = $("purchaseInfoFaqEditor");
+    if (!cardsContainer || !faqContainer) return;
+
+    const renderEntries = (container, entries, type) => {
+      container.replaceChildren();
+      if (!entries.length) {
+        const empty = document.createElement("p");
+        empty.className = "homepage-picker-empty";
+        empty.textContent = type === "card" ? "No hay tarjetas informativas. Podés agregar una." : "No hay preguntas frecuentes. Podés agregar una.";
+        container.appendChild(empty);
+        return;
+      }
+      entries.forEach((item, index) => {
+        const entry = document.createElement("article");
+        entry.className = "homepage-purchase-info-entry";
+        const header = document.createElement("div");
+        header.className = "homepage-purchase-info-entry-header";
+        const title = document.createElement("strong");
+        title.textContent = type === "card" ? `Tarjeta ${index + 1}` : `Pregunta ${index + 1}`;
+        const remove = document.createElement("button");
+        remove.type = "button";
+        remove.className = "admin-button danger";
+        remove.textContent = "Quitar";
+        remove.addEventListener("click", () => {
+          const list = type === "card" ? purchaseInfoCards : purchaseInfoFaqs;
+          list.splice(index, 1);
+          renderPurchaseInfoEditors();
+        });
+        header.append(title, remove);
+        const fields = document.createElement("div");
+        fields.className = "homepage-editor-fields";
+        if (type === "card") {
+          fields.appendChild(makeField("Ícono o símbolo", makeTextInput(item.icon, "✓", value => { item.icon = value.slice(0, 5); })));
+          fields.appendChild(makeField("Título", makeTextInput(item.title, "Disponibilidad", value => { item.title = value; })));
+          fields.appendChild(makeField("Descripción", makePurchaseInfoTextarea(item.text, "Explicá este punto de compra…", value => { item.text = value; }), "full"));
+        } else {
+          fields.appendChild(makeField("Pregunta", makeTextInput(item.question, "¿Cómo funciona…?", value => { item.question = value; }), "full"));
+          fields.appendChild(makeField("Respuesta", makePurchaseInfoTextarea(item.answer, "Escribí una respuesta clara…", value => { item.answer = value; }), "full"));
+        }
+        entry.append(header, fields);
+        container.appendChild(entry);
+      });
+    };
+
+    renderEntries(cardsContainer, purchaseInfoCards, "card");
+    renderEntries(faqContainer, purchaseInfoFaqs, "faq");
+    const cardsCount = $("purchaseInfoCardsCount");
+    const faqCount = $("purchaseInfoFaqCount");
+    if (cardsCount) cardsCount.textContent = `${purchaseInfoCards.length}/8 tarjetas`;
+    if (faqCount) faqCount.textContent = `${purchaseInfoFaqs.length}/10 preguntas`;
+    $("addPurchaseInfoCardBtn").disabled = purchaseInfoCards.length >= 8;
+    $("addPurchaseInfoFaqBtn").disabled = purchaseInfoFaqs.length >= 10;
+  }
+
+  function addPurchaseInfoEntry(type) {
+    if (type === "card") {
+      if (purchaseInfoCards.length >= 8) return setStatus("Podés agregar hasta ocho tarjetas informativas.", "error");
+      purchaseInfoCards.push({ icon: "◇", title: "Nuevo punto", text: "Agregá una explicación breve y precisa." });
+    } else {
+      if (purchaseInfoFaqs.length >= 10) return setStatus("Podés agregar hasta diez preguntas frecuentes.", "error");
+      purchaseInfoFaqs.push({ question: "Nueva pregunta", answer: "Escribí la respuesta para tus clientes." });
+    }
+    renderPurchaseInfoEditors();
+  }
+
   function renderSectionOrder() {
     const container = $("homeSectionOrderList");
     if (!container) return;
@@ -943,6 +1059,7 @@
         if (key === "promotions") $("homePromotionsEnabled").checked = visible.checked;
         if (key === "brands") $("homeBrandsEnabled").checked = visible.checked;
         if (key === "about") $("homeAboutEnabled").checked = visible.checked;
+        if (key === "purchase_info") $("homePurchaseInfoEnabled").checked = visible.checked;
         setStatus("Visibilidad actualizada. Guardá los cambios para publicarlos.");
       });
       visibleLabel.append(visible, document.createTextNode("Mostrar"));
@@ -951,12 +1068,14 @@
       up.addEventListener("click", () => {
         [sectionOrder[index - 1], sectionOrder[index]] = [sectionOrder[index], sectionOrder[index - 1]];
         renderSectionOrder();
+        setStatus(`«${HOMEPAGE_SECTION_LABELS[key][0]}» movida hacia arriba. Revisá el orden y guardá para publicar.`);
       });
       const down = document.createElement("button");
       down.type = "button"; down.className = "admin-button homepage-order-button"; down.textContent = "↓"; down.title = "Mover sección abajo"; down.disabled = index === sectionOrder.length - 1;
       down.addEventListener("click", () => {
         [sectionOrder[index + 1], sectionOrder[index]] = [sectionOrder[index], sectionOrder[index + 1]];
         renderSectionOrder();
+        setStatus(`«${HOMEPAGE_SECTION_LABELS[key][0]}» movida hacia abajo. Revisá el orden y guardá para publicar.`);
       });
       controls.append(visibleLabel, up, down);
       row.append(copy, controls);
@@ -1003,11 +1122,13 @@
     const promo = layout.promotions;
     const brands = layout.brands;
     const about = layout.about;
+    const purchaseInfo = layout.purchase_info;
     sectionOrder = [...layout.section_order];
     sectionVisibility = { ...layout.section_visibility };
     sectionVisibility.promotions = promo.enabled !== false && sectionVisibility.promotions !== false;
     sectionVisibility.brands = brands.enabled === true && sectionVisibility.brands !== false;
     sectionVisibility.about = about.enabled !== false && sectionVisibility.about !== false;
+    sectionVisibility.purchase_info = purchaseInfo.enabled !== false && sectionVisibility.purchase_info !== false;
     $("homeHeroEnabled").checked = hero.enabled !== false;
     $("homeHeroEyebrow").value = hero.eyebrow || "";
     $("homeHeroTitle").value = hero.title || "";
@@ -1025,6 +1146,15 @@
     $("homeAboutAccent").value = about.accent || "";
     $("homeAboutSubtitle").value = about.subtitle || "";
     $("homeAboutLinkText").value = about.link_text || "";
+    $("homePurchaseInfoEnabled").checked = purchaseInfo.enabled !== false && sectionVisibility.purchase_info !== false;
+    $("homePurchaseInfoEyebrow").value = purchaseInfo.eyebrow || "";
+    $("homePurchaseInfoTitle").value = purchaseInfo.title || "";
+    $("homePurchaseInfoAccent").value = purchaseInfo.accent || "";
+    $("homePurchaseInfoSubtitle").value = purchaseInfo.subtitle || "";
+    $("homePurchaseInfoButtonText").value = purchaseInfo.button_text || "";
+    $("homePurchaseInfoButtonUrl").value = purchaseInfo.button_url || "";
+    purchaseInfoCards = Array.isArray(purchaseInfo.cards) ? purchaseInfo.cards.map(item => ({ ...item })) : [];
+    purchaseInfoFaqs = Array.isArray(purchaseInfo.faqs) ? purchaseInfo.faqs.map(item => ({ ...item })) : [];
     $("homePromotionsEnabled").checked = promo.enabled !== false && sectionVisibility.promotions !== false;
     $("homePromotionsEyebrow").value = promo.eyebrow || "";
     $("homePromotionsTitle").value = promo.title || "";
@@ -1043,6 +1173,7 @@
     renderSectionOrder();
     renderPickers();
     renderContentBlocks();
+    renderPurchaseInfoEditors();
   }
 
   function updateSeasonPreview() {
@@ -1115,6 +1246,8 @@
     };
     if (hero.enabled && hero.primary_text && !safeLink(hero.primary_url)) throw new Error("El enlace del botón principal debe ser HTTPS o una ruta interna de la tienda.");
     if (hero.enabled && hero.secondary_text && !safeLink(hero.secondary_url)) throw new Error("El enlace del botón secundario debe ser HTTPS o una ruta interna de la tienda.");
+    const purchaseButtonUrl = $("homePurchaseInfoButtonUrl").value.trim();
+    if ($("homePurchaseInfoButtonText").value.trim() && purchaseButtonUrl && !safeLink(purchaseButtonUrl)) throw new Error("El enlace de información de compra debe ser HTTPS o una ruta interna de la tienda.");
     return {
       hero,
       benefits_enabled: $("homeBenefitsEnabled").checked,
@@ -1143,6 +1276,17 @@
         subtitle: $("homeAboutSubtitle").value.trim(),
         link_text: $("homeAboutLinkText").value.trim()
       },
+      purchase_info: {
+        enabled: $("homePurchaseInfoEnabled").checked,
+        eyebrow: $("homePurchaseInfoEyebrow").value.trim(),
+        title: $("homePurchaseInfoTitle").value.trim(),
+        accent: $("homePurchaseInfoAccent").value.trim(),
+        subtitle: $("homePurchaseInfoSubtitle").value.trim(),
+        button_text: $("homePurchaseInfoButtonText").value.trim(),
+        button_url: $("homePurchaseInfoButtonUrl").value.trim(),
+        cards: purchaseInfoCards.map(item => ({ icon: String(item.icon || "◇").trim().slice(0, 5), title: String(item.title || "").trim(), text: String(item.text || "").trim() })),
+        faqs: purchaseInfoFaqs.map(item => ({ question: String(item.question || "").trim(), answer: String(item.answer || "").trim() }))
+      },
       seasonal_theme: $("homeSeasonTheme").value,
       section_order: [...sectionOrder],
       section_visibility: {
@@ -1150,6 +1294,7 @@
         promotions: $("homePromotionsEnabled").checked && sectionVisibility.promotions !== false,
         brands: $("homeBrandsEnabled").checked && sectionVisibility.brands !== false,
         catalog: sectionVisibility.catalog !== false,
+        purchase_info: $("homePurchaseInfoEnabled").checked && sectionVisibility.purchase_info !== false,
         about: $("homeAboutEnabled").checked && sectionVisibility.about !== false
       },
       blocks,
@@ -1178,12 +1323,29 @@
 
   async function saveLayout() {
     const button = $("saveHomepageLayoutBtn");
+    const layout = collectLayout();
+    const sectionSummary = layout.section_order.map((key, index) => {
+      const visible = layout.section_visibility[key] !== false;
+      return `${index + 1}. ${HOMEPAGE_SECTION_LABELS[key][0]} — ${visible ? "Mostrar" : "Ocultar"}`;
+    }).join("\n");
+    const confirmation = [
+      "Revisá cómo quedará organizada la portada:",
+      "",
+      sectionSummary,
+      "",
+      "La portada principal y la franja de beneficios mantienen sus ajustes independientes.",
+      "¿Confirmás guardar y publicar estos cambios?"
+    ].join("\n");
+    if (!window.confirm(confirmation)) {
+      setStatus("No se publicaron cambios. Podés seguir ajustando el orden y la visibilidad.");
+      return;
+    }
+
     const original = button.textContent;
     button.disabled = true;
     button.textContent = "Guardando…";
     setStatus("Guardando configuración de la página principal…");
     try {
-      const layout = collectLayout();
       const { error } = await db.from("store_settings").upsert({
         key: "homepage_layout",
         value: JSON.stringify(layout),
@@ -1241,6 +1403,9 @@
   $("homePromotionsEnabled").addEventListener("change", () => { sectionVisibility.promotions = $("homePromotionsEnabled").checked; renderSectionOrder(); });
   $("homeBrandsEnabled").addEventListener("change", () => { sectionVisibility.brands = $("homeBrandsEnabled").checked; renderSectionOrder(); });
   $("homeAboutEnabled").addEventListener("change", () => { sectionVisibility.about = $("homeAboutEnabled").checked; renderSectionOrder(); });
+  $("homePurchaseInfoEnabled").addEventListener("change", () => { sectionVisibility.purchase_info = $("homePurchaseInfoEnabled").checked; renderSectionOrder(); });
+  $("addPurchaseInfoCardBtn").addEventListener("click", () => addPurchaseInfoEntry("card"));
+  $("addPurchaseInfoFaqBtn").addEventListener("click", () => addPurchaseInfoEntry("faq"));
   $("addHomepageBannerBtn").addEventListener("click", () => addBlock("banner"));
   $("addHomepageProductsBtn").addEventListener("click", () => addBlock("products"));
   $("addHomepageTextBtn").addEventListener("click", () => addBlock("text"));

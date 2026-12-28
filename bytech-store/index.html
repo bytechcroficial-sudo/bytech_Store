@@ -10,8 +10,8 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="css/styles.css?v=20261228-store-polish-v12">
-  <link rel="stylesheet" href="css/store-polish-v12.css?v=20261228-store-polish">
+  <link rel="stylesheet" href="css/styles.css?v=20261228-purchase-info-module-v122">
+  <link rel="stylesheet" href="css/store-polish-v12.css?v=20261228-purchase-info-module-v122">
 </head>
 <body data-page="home">
   <div class="announcement">BYTECH COSTA RICA <span>·</span> Tecnología para tu día a día</div>
@@ -147,24 +147,14 @@
     <section class="purchase-confidence-section section-shell" id="compra-segura" aria-labelledby="purchaseConfidenceTitle">
       <div class="home-section-heading purchase-confidence-heading">
         <div>
-          <p class="eyebrow">ANTES DE CONFIRMAR</p>
-          <h2 id="purchaseConfidenceTitle">Comprá con información <span>clara.</span></h2>
-          <p class="section-subtitle">Te acompañamos para que conozcás los detalles importantes de tu compra antes de realizar el pedido.</p>
+          <p class="eyebrow" id="purchaseConfidenceEyebrow">ANTES DE CONFIRMAR</p>
+          <h2 id="purchaseConfidenceTitle">Comprá con información <span id="purchaseConfidenceAccent">clara.</span></h2>
+          <p class="section-subtitle" id="purchaseConfidenceSubtitle">Te acompañamos para que conozcás los detalles importantes de tu compra antes de realizar el pedido.</p>
         </div>
-        <a class="home-section-link" href="https://wa.me/50660399665" target="_blank" rel="noopener noreferrer">Consultar por WhatsApp ↗</a>
+        <a class="home-section-link" id="purchaseConfidenceLink" href="https://wa.me/50660399665" target="_blank" rel="noopener noreferrer">Consultar por WhatsApp ↗</a>
       </div>
-      <div class="purchase-confidence-grid">
-        <article class="purchase-confidence-card"><span class="purchase-confidence-icon" aria-hidden="true">✓</span><div><h3>Disponibilidad</h3><p>El catálogo muestra productos con existencias. Confirmamos la disponibilidad al coordinar tu pedido.</p></div></article>
-        <article class="purchase-confidence-card"><span class="purchase-confidence-icon" aria-hidden="true">↗</span><div><h3>Envíos nacionales</h3><p>Coordinamos el destino, el costo y el plazo de entrega antes de confirmar la compra.</p></div></article>
-        <article class="purchase-confidence-card"><span class="purchase-confidence-icon" aria-hidden="true">₡</span><div><h3>Forma de pago</h3><p>Consultá por WhatsApp los métodos disponibles para tu pedido antes de realizar el pago.</p></div></article>
-        <article class="purchase-confidence-card"><span class="purchase-confidence-icon" aria-hidden="true">◇</span><div><h3>Garantía y cambios</h3><p>Solicitá las condiciones aplicables al producto y el procedimiento correspondiente antes de comprar.</p></div></article>
-      </div>
-      <div class="purchase-faq" aria-label="Preguntas frecuentes antes de comprar">
-        <details><summary>¿Cómo confirmo que el producto sigue disponible?</summary><p>Podés agregarlo al carrito y enviarnos el pedido por WhatsApp. Revisaremos la disponibilidad antes de confirmar la operación.</p></details>
-        <details><summary>¿Cuánto cuesta el envío y cuánto tarda?</summary><p>El costo y el tiempo estimado dependen de la ubicación y se coordinan contigo antes de confirmar el pedido.</p></details>
-        <details><summary>¿Qué métodos de pago aceptan?</summary><p>Escribinos para conocer las opciones de pago vigentes. Te las confirmaremos antes de que realicés cualquier pago.</p></details>
-        <details><summary>¿Cómo funciona la garantía o un cambio?</summary><p>Las condiciones pueden variar según el producto. Consultá la cobertura, los plazos y el procedimiento aplicable antes de finalizar la compra.</p></details>
-      </div>
+      <div class="purchase-confidence-grid" id="purchaseConfidenceCards"></div>
+      <div class="purchase-faq" id="purchaseConfidenceFaq" aria-label="Preguntas frecuentes antes de comprar"></div>
     </section>
 
     <section class="about-strip" id="nosotros">
@@ -199,7 +189,7 @@
         <a href="#inicio" id="homeNavStartLink">Inicio</a>
         <a href="#catalogo">Tienda</a>
         <a href="search.html?promo=1">Promociones</a>
-        <a href="#compra-segura">Envíos, pagos y garantía</a>
+        <a href="#compra-segura" id="footerPurchaseInfoLink">Envíos, pagos y garantía</a>
         <a href="#marcas" id="footerBrandsLink">Marcas</a>
       </div>
       <div class="footer-contact-column">
@@ -211,7 +201,6 @@
     </div>
     <div class="footer-bottom">
       <p>© <span id="currentYear"></span> Bytech Costa Rica. Tecnología para tu día a día.</p>
-      <a class="footer-admin-link" href="admin.html">Administración</a>
     </div>
   </footer>
 
@@ -248,6 +237,6 @@
   <script src="js/supabase-client.js"></script>
   <script src="js/branding.js"></script>
   <script src="js/seasonal-theme.js?v=20261207-byte-responsive-v10"></script>
-  <script src="js/store.js?v=20261228-ocultar-stock-cero-v12"></script>
+  <script src="js/store.js?v=20261228-portada-info-v122"></script>
 </body>
 </html>
