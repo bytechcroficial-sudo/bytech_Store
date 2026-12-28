@@ -549,7 +549,7 @@
       doc.setDrawColor(220, 229, 238);
       doc.setLineWidth(.3);
       doc.line(left, y + 2, right, y + 2);
-      y += 9;
+      y += 7;
     };
     const cardField = (label, value, x, atY, maxWidth) => {
       if (!value) return;
@@ -574,8 +574,8 @@
     ].filter(([, value]) => String(value || "").trim());
     const cols = 2;
     const fieldRows = Math.ceil(customerValues.length / cols);
-    const fieldH = 14;
-    const boxH = Math.max(22, fieldRows * fieldH + 5);
+    const fieldH = 11;
+    const boxH = Math.max(18, fieldRows * fieldH + 4);
     doc.setFillColor(246, 249, 252);
     doc.setDrawColor(229, 235, 242);
     doc.roundedRect(left, y - 3, width, boxH, 2.5, 2.5, "FD");
@@ -585,7 +585,7 @@
       const x = left + 6 + col * (width / 2);
       cardField(label, value, x, y + 4 + row * fieldH, width / 2 - 13);
     });
-    y += boxH + 8;
+    y += boxH + 5;
 
     if (sale.seller_name || sale.seller_identification || sale.seller_contact) {
       sectionTitle("Información del vendedor");
@@ -598,7 +598,7 @@
       doc.setFontSize(7.5);
       doc.setTextColor(61, 79, 100);
       doc.text(doc.splitTextToSize(sellerLines.join("     ·     "), width), left, y);
-      y += 8;
+      y += 6;
     }
 
     sectionTitle("Detalle de productos", `${items.length} ${items.length === 1 ? "línea" : "líneas"}`);
@@ -636,8 +636,8 @@
       body: tableRows,
       theme: "striped",
       margin: { left, right: pageWidth - right, bottom: 24 },
-      styles: { font: "helvetica", fontSize: 7.5, cellPadding: 3.2, textColor: [47, 64, 83], lineColor: [229, 235, 242], lineWidth: .15, overflow: "linebreak", valign: "middle" },
-      headStyles: { fillColor: [10, 24, 42], textColor: [235, 243, 252], fontStyle: "bold", fontSize: 7, cellPadding: 3.5 },
+      styles: { font: "helvetica", fontSize: 7.2, cellPadding: 2.1, textColor: [47, 64, 83], lineColor: [229, 235, 242], lineWidth: .15, overflow: "linebreak", valign: "middle" },
+      headStyles: { fillColor: [10, 24, 42], textColor: [235, 243, 252], fontStyle: "bold", fontSize: 6.8, cellPadding: 2.4 },
       alternateRowStyles: { fillColor: [247, 250, 253] },
       columnStyles: itemColumnStyles,
       didDrawPage: () => {
@@ -651,7 +651,7 @@
         }
       }
     });
-    y = doc.lastAutoTable.finalY + 9;
+    y = doc.lastAutoTable.finalY + 6;
 
     // Resumen de venta compacto: se reduce el ancho, el alto de filas y el bloque del total.
     const summaryWidth = 78;
@@ -670,8 +670,8 @@
     const finalSubtotal = Number(sale.total || 0);
     summaryRows.push({ label: "Subtotal final", value: finalSubtotal, subtotal: true });
 
-    const summaryRowStep = 5.4;
-    const totalBlockHeight = 13;
+    const summaryRowStep = 4.7;
+    const totalBlockHeight = 11;
     const summaryHeight = 7 + (summaryRows.length * summaryRowStep) + 1.5 + totalBlockHeight + 5;
     if (y + summaryHeight + 22 > pageHeight - 24) { doc.addPage(); y = 22; }
     doc.setFillColor(248, 250, 252);
@@ -717,7 +717,7 @@
     doc.setFontSize(8);
     doc.setTextColor(42, 60, 81);
     doc.text(String(sale.payment_method || "No especificado"), left, y + 5);
-    y += 24;
+    y += 19;
 
     if (isCancelled) {
       if (y > pageHeight - 48) { doc.addPage(); y = 22; }
@@ -765,6 +765,13 @@
       doc.setFontSize(7);
       doc.setTextColor(54, 75, 98);
       doc.text(isCancelled ? "REGISTRO DE VENTA ANULADA · BYTECH" : "GRACIAS POR ELEGIR BYTECH", left, pageHeight - 11);
+      doc.setFont("helvetica", "normal");
+      doc.setFontSize(7);
+      doc.setTextColor(83, 103, 125);
+      doc.text("BYTECH  ·  +506 6039 9665", pageWidth / 2, pageHeight - 11, { align: "center" });
+      doc.setFont("helvetica", "bold");
+      doc.setFontSize(7);
+      doc.setTextColor(54, 75, 98);
       doc.text(`${page} / ${totalPages}`, right, pageHeight - 11, { align: "right" });
     }
     return doc;

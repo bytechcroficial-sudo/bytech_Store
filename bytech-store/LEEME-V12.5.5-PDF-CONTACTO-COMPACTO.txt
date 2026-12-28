@@ -1,0 +1,9 @@
+BYTECH STORE V12.5.5
+
+Cambios sobre V12.5.4:
+- Se incorpora el teléfono comercial +506 6039 9665 en el pie de cada página del comprobante PDF.
+- Se compactan espacios verticales de las secciones de cliente y vendedor.
+- Se reducen márgenes internos y altura de filas de la tabla de productos y del resumen.
+- Se conserva la funcionalidad de inventario rápido, módulo Facturas, filtros y demás funciones de V12.5.4.
+
+No requiere migración SQL. Publicar la carpeta bytech-store en Netlify.

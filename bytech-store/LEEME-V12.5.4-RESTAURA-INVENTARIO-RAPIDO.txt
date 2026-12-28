@@ -1,0 +1,10 @@
+BYTECH STORE V12.5.4
+
+Esta versión parte de V12.5.3 y conserva sus mejoras del módulo Facturas y filtros.
+
+Se restaura en Administración > Inventario de productos el botón rápido “Stock”.
+Al abrirlo, permite cambiar existencias sin entrar al formulario completo.
+Si se reduce el stock solicita confirmación. La actualización se realiza contra
+Supabase verificando el stock previo para evitar sobrescribir una venta concurrente.
+
+Instalación: publicar la carpeta bytech-store en Netlify. No requiere migración SQL.
