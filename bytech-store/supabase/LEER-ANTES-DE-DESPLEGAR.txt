@@ -16,3 +16,16 @@ los datos históricos) y sustituye create_bytech_sale para validar precios/descu
 inventario dentro de una transacción.
 
 Actualización v7: después de la migración v6, ejecutar upgrade_envios_y_totales.sql para activar los cargos de envío.
+
+
+ACTUALIZACIÓN COMERCIAL V12.5.8
+
+Para una instalación que ya tiene V12.5.7, ejecutá después de esa migración:
+  upgrade_comercial_v1258_correcciones_y_edicion.sql
+
+Si instalás este módulo comercial desde cero, ejecutá primero:
+  upgrade_comercial_proformas_apartados_cupones_v1257.sql
+y luego:
+  upgrade_comercial_v1258_correcciones_y_edicion.sql
+
+La V12.5.8 añade validez máxima de 3 días y edición real de proformas, límites finitos de cupones, y la función de anulación de ventas y apartados. Luego publicá el contenido completo de bytech-store y recargá Facturar y Reportes con Ctrl + Shift + R.

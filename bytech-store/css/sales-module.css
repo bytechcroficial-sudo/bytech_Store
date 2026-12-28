@@ -434,3 +434,15 @@
   cursor: pointer;
 }
 .sales-payment-download:hover { border-color: #4da3ff; color: #fff; background: rgba(77,163,255,.16); }
+
+/* V12.5.8 · selector de productos de cupones y estados comerciales */
+.sales-coupon-product-toolbar{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.sales-coupon-product-toolbar>div{display:flex;gap:8px;flex-wrap:wrap}
+.sales-coupon-product-list{display:grid;gap:5px;max-height:260px;overflow:auto;padding:7px;border:1px solid rgba(145,165,190,.18);border-radius:10px;background:rgba(5,12,22,.35)}
+.sales-coupon-product-option{display:flex;align-items:flex-start;gap:9px;padding:8px;border-radius:7px;background:rgba(145,165,190,.055);font-size:12px;line-height:1.35;cursor:pointer}
+.sales-coupon-product-option:hover{background:rgba(77,163,255,.1)}
+.sales-coupon-product-option input{margin:2px 0 0;flex:0 0 auto}
+.sales-coupon-product-option span{min-width:0;display:grid;gap:2px}
+.sales-coupon-product-option small{color:#8b9db3;font-size:10px}
+.sales-coupon-product-empty{padding:12px;color:#8b9db3;font-size:12px;text-align:center}
+.sales-field-label{display:block;font-size:12px;font-weight:700;color:#d9e4f2}

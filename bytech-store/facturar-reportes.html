@@ -10,7 +10,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="css/styles.css?v=20261224-facturacion-oficial">
-  <link rel="stylesheet" href="css/sales-module.css?v=20261228-comercial-v1256">
+  <link rel="stylesheet" href="css/sales-module.css?v=20261228-comercial-v1258">
 </head>
 <body class="sales-module-body">
   <main class="sales-workspace">
@@ -238,7 +238,7 @@
     </section>
 
     <section id="apartadosPanel" class="sales-tab-panel" aria-labelledby="apartadosTitle">
-      <div class="sales-panel-heading"><div><p class="sales-eyebrow">VENTAS CON SALDO</p><h2 id="apartadosTitle">Apartados y abonos</h2><p>Consultá los apartados abiertos y pagados. Cada abono conserva su propio comprobante. El inventario se reserva al crear el apartado.</p></div><button id="refreshApartadosBtn" class="sales-secondary-button" type="button">↻ Actualizar</button></div>
+      <div class="sales-panel-heading"><div><p class="sales-eyebrow">VENTAS CON SALDO</p><h2 id="apartadosTitle">Apartados y abonos</h2><p>Consultá apartados abiertos y pagados. La factura y todos los abonos se muestran juntos en un único PDF. Podés anular la venta; el inventario se restaura y los pagos recibidos quedan para conciliación, sin reembolso automático.</p></div><button id="refreshApartadosBtn" class="sales-secondary-button" type="button">↻ Actualizar</button></div>
       <section class="sales-card sales-invoices-filter-card"><div class="sales-invoices-filter-heading"><div><strong>Buscar apartados</strong><span>Revisá pagos pendientes o ventas ya canceladas.</span></div></div>
         <form id="apartadoFiltersForm" class="sales-invoices-filter-form"><div class="sales-invoices-search-row"><label class="sales-field sales-invoices-search-field"><span>Buscar</span><input id="apartadoSearch" type="search" placeholder="Número, cliente o contacto…"></label><label class="sales-field"><span>Estado de pago</span><select id="apartadoStatusFilter"><option value="partial">Con saldo pendiente</option><option value="paid">Pagados</option><option value="all">Todos</option></select></label><button class="sales-primary-button" type="submit">Filtrar</button></div></form>
       </section>
@@ -254,11 +254,11 @@
             <div class="sales-fields-grid two"><label class="sales-field"><span>Distribución</span><select id="couponAudience"><option value="public">Público</option><option value="individual">Individual (cliente específico)</option></select></label><label class="sales-field"><span>Tipo de descuento</span><select id="couponType"><option value="percent">Porcentaje (%)</option><option value="amount">Monto fijo (₡)</option></select></label></div>
             <label class="sales-field hidden" id="couponAssignedCustomerWrap"><span>Cliente asignado</span><select id="couponAssignedCustomer"><option value="">Seleccioná un cliente</option></select></label>
             <div class="sales-fields-grid two"><label class="sales-field"><span>Aplicación</span><select id="couponScope"><option value="all">Todos los productos</option><option value="selected">Productos seleccionados</option></select></label><label class="sales-field"><span>Valor</span><input id="couponValue" type="number" min="0.01" step="0.01" required placeholder="10"></label></div>
-            <label class="sales-field hidden" id="couponProductsWrap"><span>Productos incluidos</span><select id="couponProducts" multiple size="6" aria-describedby="couponProductsHint"></select><small id="couponProductsHint" class="sales-inline-hint">Mantené Ctrl (Windows) o Cmd (Mac) para elegir varios productos.</small></label>
+            <div class="sales-field hidden" id="couponProductsWrap"><span class="sales-field-label">Productos incluidos</span><input id="couponProductSearch" type="search" autocomplete="off" placeholder="Buscar por nombre, marca o código…"><div class="sales-coupon-product-toolbar"><small id="couponProductsSummary" class="sales-inline-hint">0 productos seleccionados</small><div><button class="sales-text-button" type="button" id="selectVisibleCouponProducts">Marcar visibles</button><button class="sales-text-button" type="button" id="clearCouponProducts">Limpiar</button></div></div><div id="couponProductsList" class="sales-coupon-product-list" aria-describedby="couponProductsHint"></div><small id="couponProductsHint" class="sales-inline-hint">Buscá un producto y marcá la casilla. Podés filtrar sin perder los que ya seleccionaste.</small></div>
             <label class="sales-field"><span>Compra mínima (₡)</span><input id="couponMinPurchase" type="number" min="0" step="0.01" value="0"></label>
-            <div class="sales-fields-grid two"><label class="sales-field"><span>Válido desde</span><input id="couponStartsOn" type="date"></label><label class="sales-field"><span>Vence el</span><input id="couponExpiresOn" type="date"></label></div>
-            <div class="sales-fields-grid two"><label class="sales-field"><span>Usos máximos (vacío = ilimitado)</span><input id="couponUsageLimit" type="number" min="1" step="1" placeholder="Ilimitado"></label><label class="sales-field"><span>Usos por cliente</span><input id="couponPerCustomerLimit" type="number" min="1" step="1" value="1"></label></div>
-            <small class="sales-inline-hint">Los cupones individuales solo funcionan para el cliente asignado. Los públicos pueden reclamarse por cualquier cliente. El PDF permite compartir el código y sus condiciones.</small>
+            <div class="sales-fields-grid two"><label class="sales-field"><span>Válido desde</span><input id="couponStartsOn" type="date"></label><label class="sales-field"><span>Vence el (obligatorio)</span><input id="couponExpiresOn" type="date" required></label></div>
+            <div class="sales-fields-grid two"><label class="sales-field"><span>Usos máximos totales</span><input id="couponUsageLimit" type="number" min="1" max="10000" step="1" value="100" required></label><label class="sales-field"><span>Usos máximos por cliente</span><input id="couponPerCustomerLimit" type="number" min="1" max="100" step="1" value="1" required></label></div>
+            <small class="sales-inline-hint">Todos los cupones tienen fecha de vencimiento y límites finitos: hasta 10.000 usos totales y 100 por cliente. El PDF incluye sus condiciones.</small>
             <button class="sales-primary-button" type="submit">Guardar cupón</button>
           </form>
         </section>
@@ -269,7 +269,7 @@
     <div id="paymentModal" class="sales-payment-modal hidden" role="dialog" aria-modal="true" aria-labelledby="paymentModalTitle">
       <div class="sales-payment-dialog"><div class="sales-payment-dialog-heading"><div><p class="sales-eyebrow">REGISTRO DE PAGO</p><h2 id="paymentModalTitle">Registrar abono</h2><p id="paymentModalSaleLabel">—</p></div><button id="closePaymentModalBtn" class="sales-secondary-button" type="button" aria-label="Cerrar">✕</button></div>
         <div class="sales-payment-balance"><span>Saldo pendiente</span><strong id="paymentBalanceLabel">₡0</strong></div>
-        <details class="sales-payment-history-details"><summary>Historial de pagos</summary><div id="paymentHistory" class="sales-payment-history"></div></details>
+        <details class="sales-payment-history-details"><summary>Historial de pagos (también incluido en el PDF de la venta)</summary><div id="paymentHistory" class="sales-payment-history"></div></details>
         <form id="paymentForm" class="sales-customer-form"><input id="paymentSaleId" type="hidden"><label class="sales-field"><span>Nuevo abono (₡)</span><input id="paymentAmount" type="number" min="0.01" step="0.01" required></label><label class="sales-field"><span>Método de pago</span><select id="paymentMethodMore"><option>No especificado</option><option>SINPE Móvil</option><option>Transferencia bancaria</option><option>Efectivo</option><option>Tarjeta</option><option>Otro</option></select></label><label class="sales-field"><span>Referencia</span><input id="paymentReference" maxlength="120" placeholder="Número de transferencia, SINPE, etc."></label><label class="sales-field"><span>Notas</span><textarea id="paymentNotes" rows="2" maxlength="500"></textarea></label><div class="sales-customer-form-actions"><button class="sales-primary-button" type="submit">Registrar abono</button><button id="cancelPaymentModalBtn" class="sales-secondary-button" type="button">Cancelar</button></div></form>
       </div>
     </div>
@@ -335,6 +335,6 @@
   <script src="https://cdn.jsdelivr.net/npm/jspdf-autotable@3.8.4/dist/jspdf.plugin.autotable.min.js"></script>
   <script src="js/config.js"></script>
   <script src="js/supabase-client.js"></script>
-  <script src="js/sales-official.js?v=20261228-comercial-v1256"></script>
+  <script src="js/sales-official.js?v=20261228-comercial-v1258"></script>
 </body>
 </html>

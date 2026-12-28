@@ -1,4 +1,4 @@
--- BYTECH V12.5.6 | Proformas, apartados, abonos y cupones
+-- BYTECH V12.5.7 | Proformas, apartados, abonos y cupones
 -- Ejecutar UNA SOLA VEZ en Supabase > SQL Editor después de las migraciones
 -- actuales de Bytech (incluida upgrade_descuento_por_articulo.sql).
 -- Conserva ventas, productos, clientes, inventario y comprobantes existentes.
@@ -345,7 +345,7 @@ declare
   v_shipping_included boolean := coalesce(p_shipping_included, false);
   v_shipping numeric(12,2) := 0;
   v_total numeric(12,2) := 0;
-  v_days integer := least(90, greatest(1, coalesce(p_validity_days, 15)));
+  v_days integer := least(3, greatest(1, coalesce(p_validity_days, 3)));
   v_today date := (timezone('America/Costa_Rica', now()))::date;
 begin
   if not public.is_bytech_admin() then raise exception 'No tenés permisos para crear proformas.'; end if;

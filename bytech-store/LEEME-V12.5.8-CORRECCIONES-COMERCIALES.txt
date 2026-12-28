@@ -1,0 +1,59 @@
+BYTECH STORE · ACTUALIZACIÓN V12.5.8
+Correcciones comerciales, proformas editables y PDF unificado
+
+CAMBIOS PRINCIPALES
+
+1. REGISTRO DE VENTAS Y PROFORMAS
+- Después de guardar una venta o proforma, el formulario se limpia y se actualizan productos, clientes, historial y proformas.
+- La pantalla evita dejar detalles de la operación anterior en el formulario.
+- Las proformas tienen una vigencia máxima de 3 días naturales. La base de datos impide que se guarden fechas posteriores a ese máximo.
+- Las proformas pendientes, aceptadas, rechazadas o vencidas se pueden editar. Al editarlas se conserva el mismo número de proforma, se reemplazan sus líneas anteriores y se renueva su vigencia por hasta 3 días.
+- Una proforma que ya fue convertida en venta no se puede editar.
+- Se conserva el comportamiento comercial: crear una proforma no registra venta ni descuenta/reserva inventario.
+
+2. APARTADOS, ABONOS Y PDF DE VENTA
+- La factura/recibo comercial y el historial de abonos quedan reunidos en un único PDF.
+- El documento muestra total de la venta, total abonado, saldo pendiente y cada movimiento de pago con fecha, tipo y método.
+- Cuando la venta se anula, el PDF marca la operación como ANULADA, muestra lo recibido antes de anular y distingue el saldo anulado del saldo por cobrar.
+- Ya no se generan comprobantes PDF separados por cada abono. Al registrar un abono se actualiza el historial y se descarga nuevamente el PDF completo.
+- Se puede anular una venta normal o un apartado, incluso cuando ya recibió abonos. La anulación restaura las unidades al inventario y conserva los pagos recibidos en el historial.
+- La anulación no reembolsa dinero automáticamente. Cualquier devolución de dinero debe gestionarse y conciliarse por separado.
+
+3. CUPONES CON LÍMITES FINITOS
+- Todo cupón debe tener fecha de vencimiento, límite global de usos y límite por cliente.
+- Límite global admitido: de 1 a 10.000 usos. Límite por cliente: de 1 a 100 usos.
+- Los límites y la fecha de vencimiento se exigen tanto en el formulario como en Supabase; no se permiten cupones ilimitados mediante inserciones directas.
+- Los cupones antiguos sin límite se convierten a 100 usos; los que no tenían vencimiento reciben 30 días desde su creación o inicio.
+- Para seleccionar productos se usa un buscador, casillas, botón de marcar los resultados visibles y opción de limpiar la selección. Buscar no elimina las selecciones ya hechas.
+- El PDF promocional del cupón se rediseñó y muestra código, descuento, vencimiento, usos restantes, límite por cliente, compra mínima, alcance y modalidad.
+- La validación de uso se repite en Supabase al confirmar la venta. Los cupones no se acumulan con el descuento general adicional.
+
+4. CORRECCIONES DE PDF
+- Se corrigió el identificador del cupón en el proceso de venta para que Supabase reciba el código validado y la factura refleje correctamente el descuento.
+- Se corrigió el resumen para separar el subtotal de mercancía después de descuentos del total final con envío.
+- El PDF refleja claramente las operaciones anuladas, apartados parcialmente abonados y apartados cancelados por completo.
+
+INSTALACIÓN
+
+1. Hacé una copia de seguridad de Supabase.
+2. Esta actualización requiere que ya esté instalada la migración V12.5.7:
+   supabase/upgrade_comercial_proformas_apartados_cupones_v1257.sql
+3. En Supabase > SQL Editor, ejecutá una sola vez el archivo:
+   supabase/upgrade_comercial_v1258_correcciones_y_edicion.sql
+4. Después desplegá el contenido completo de la carpeta bytech-store de este ZIP en Netlify, reemplazando la versión anterior.
+5. Abrí Facturar y Reportes y recargá con Ctrl + Shift + R.
+
+Si todavía no instalaste la migración V12.5.7, ejecutá primero esa migración y luego la V12.5.8. No ejecutes schema.sql sobre una base que ya contiene datos.
+
+IMPORTANTE
+- La migración V12.5.8 es idempotente para las columnas, índices, políticas, trigger y funciones que administra; aun así, respaldá la base antes de ejecutarla.
+- Los pagos de una venta anulada se conservan para auditoría. No se crea automáticamente una devolución ni un movimiento de caja de reembolso.
+- La cotización sigue siendo un documento comercial interno; no es una factura electrónica tributaria.
+- Estas mejoras no sustituyen la contabilidad completa que Bytech lleva en su sistema contable externo.
+
+VALIDACIONES REALIZADAS EN ESTA ENTREGA
+- node --check en todos los archivos JavaScript del sitio.
+- Comprobación estática de IDs del HTML: sin IDs duplicados y sin referencias de JavaScript a IDs inexistentes.
+- Revisión de la migración SQL, firmas de RPC, flujos de edición, pagos, anulación y límites de cupón.
+- Comprobación de integridad del ZIP.
+- No se ejecutó la migración en el proyecto Supabase real y no se probaron pagos ni PDFs contra datos de producción. Después de aplicar la migración y desplegar el sitio, debe hacerse una prueba real controlada de venta completa, apartado con varios abonos, anulación y cupón.
