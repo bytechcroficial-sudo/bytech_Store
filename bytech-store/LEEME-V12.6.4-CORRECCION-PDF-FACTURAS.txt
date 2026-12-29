@@ -1,0 +1,18 @@
+BYTECH STORE V12.6.4 — CORRECCIÓN DE FACTURAS Y PROFORMAS
+
+CAMBIOS
+- Se ajustó la tabla de productos para que sus columnas sumen exactamente el ancho imprimible de la página A4.
+- Se redujo y equilibró el espacio de descripción, cantidad, precio, descuento y total por línea.
+- Los importes usan alineación derecha, tipografía compacta y no se parten en varias líneas; si un importe excepcionalmente largo supera el ancho disponible, se ajusta visualmente sin invadir otra columna.
+- Se redistribuyó el ancho del resumen para dar más espacio a los importes y evitar que los descuentos deformen la tabla.
+- Se limpiaron comillas rectas y tipográficas sueltas de los textos que se imprimen en el PDF, sin modificar los datos guardados en Supabase.
+- Se aplicó la limpieza también a observaciones y datos de vendedor/cliente.
+- Se actualizó la versión de caché del módulo de facturación.
+- Se conservan las reglas de cupones acumulables de V12.6.3.
+
+PUBLICACIÓN
+Reemplazar el contenido del sitio por la carpeta bytech-store y recargar el panel con Ctrl + Shift + R.
+No requiere migración SQL.
+
+VALIDACIÓN
+Se verificó la sintaxis JavaScript y que los anchos de las columnas coincidan con el área imprimible de A4. No se realizaron transacciones reales contra Supabase.

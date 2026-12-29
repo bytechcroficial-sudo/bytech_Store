@@ -612,6 +612,12 @@
     return `CRC ${plain}`;
   }
 
+  // Limpia comillas sueltas que algunos datos importados traen como parte del texto.
+  // No modifica los datos originales de Supabase; solo la representación del comprobante.
+  function pdfCleanText(value) {
+    return String(value ?? "").replace(/[\"“”]/g, "").replace(/[ \t]{2,}/g, " ").trim();
+  }
+
   function buildPdf(sale, options = {}) {
     const isProforma = Boolean(options.isProforma || sale.is_proforma);
     if (!window.jspdf?.jsPDF) throw new Error("No se pudo cargar el generador de PDF. Actualizá la página e intentá de nuevo.");
@@ -716,7 +722,7 @@
       doc.setFont("helvetica", "normal");
       doc.setFontSize(7.4);
       doc.setTextColor(39, 55, 75);
-      const lines = doc.splitTextToSize(String(value), maxWidth).slice(0, 2);
+      const lines = doc.splitTextToSize(pdfCleanText(value), maxWidth).slice(0, 2);
       doc.text(lines, x, atY + 3.6);
     };
     const ensureSpace = (needed, continuationLabel) => {
@@ -726,7 +732,7 @@
       y = 21;
     };
     const drawTextPanel = (title, text, variant = "normal") => {
-      const clean = String(text || "").trim();
+      const clean = pdfCleanText(text);
       if (!clean) return;
       const lines = doc.splitTextToSize(clean, width - 12);
       const panelHeight = Math.max(14, lines.length * 3.6 + 8);
@@ -772,9 +778,9 @@
     if (sale.seller_name || sale.seller_identification || sale.seller_contact) {
       sectionTitle("Información del vendedor");
       const sellerLine = [
-        sale.seller_name ? `Nombre: ${sale.seller_name}` : "",
-        sale.seller_identification ? `Identificación: ${sale.seller_identification}` : "",
-        sale.seller_contact ? `Contacto: ${sale.seller_contact}` : ""
+        sale.seller_name ? `Nombre: ${pdfCleanText(sale.seller_name)}` : "",
+        sale.seller_identification ? `Identificación: ${pdfCleanText(sale.seller_identification)}` : "",
+        sale.seller_contact ? `Contacto: ${pdfCleanText(sale.seller_contact)}` : ""
       ].filter(Boolean).join("   ·   ");
       doc.setFont("helvetica", "normal");
       doc.setFontSize(7);
@@ -795,9 +801,9 @@
       const regularUnit = Number(item.unit_regular_price ?? item.unit_price ?? 0);
       const discountTotal = Number(item.product_discount_total || 0) + Number(item.item_discount_total || 0);
       const detail = [
-        item.product_name || "Producto",
-        item.product_brand ? `Marca: ${item.product_brand}` : "",
-        item.product_code ? `Código: ${item.product_code}` : ""
+        pdfCleanText(item.product_name || "Producto"),
+        item.product_brand ? `Marca: ${pdfCleanText(item.product_brand)}` : "",
+        item.product_code ? `Código: ${pdfCleanText(item.product_code)}` : ""
       ].filter(Boolean).join("\n");
       const specialDiscount = Number(item.item_discount_total || 0);
       const notes = [];
@@ -823,24 +829,26 @@
       body: tableRows,
       theme: "striped",
       margin: { left, right: pageWidth - right, bottom: 23 },
+      tableWidth: width,
       styles: {
-        font: "helvetica", fontSize: 7.2, cellPadding: 2.35,
+        font: "helvetica", fontSize: 6.8,
+        cellPadding: { top: 2.1, right: 1.5, bottom: 2.1, left: 1.5 },
         textColor: [47, 64, 83], lineColor: [229, 235, 242], lineWidth: .15,
-        overflow: "linebreak", valign: "middle", minCellHeight: 7.5
+        overflow: "linebreak", valign: "middle", minCellHeight: 7
       },
-      headStyles: { fillColor: [10, 24, 42], textColor: [235, 243, 252], fontStyle: "bold", fontSize: 6.5, cellPadding: 2.5 },
+      headStyles: { fillColor: [10, 24, 42], textColor: [235, 243, 252], fontStyle: "bold", fontSize: 6.1, cellPadding: { top: 2.3, right: 1.2, bottom: 2.3, left: 1.2 } },
       alternateRowStyles: { fillColor: [247, 250, 253] },
       columnStyles: hasItemDiscounts ? {
-        0: { cellWidth: 84, halign: "left" },
-        1: { cellWidth: 12, halign: "center" },
-        2: { cellWidth: 28, halign: "right" },
-        3: { cellWidth: 28, halign: "right" },
-        4: { cellWidth: 28, halign: "right", fontStyle: "bold" }
+        0: { cellWidth: 74, halign: "left", fontSize: 6.6 },
+        1: { cellWidth: 11, halign: "center", fontSize: 6.2 },
+        2: { cellWidth: 25, halign: "right", fontSize: 6.1, overflow: "ellipsize", cellPadding: { top: 2, right: 1.2, bottom: 2, left: 1.2 } },
+        3: { cellWidth: 30, halign: "right", fontSize: 6.1, overflow: "ellipsize", cellPadding: { top: 2, right: 1.2, bottom: 2, left: 1.2 } },
+        4: { cellWidth: 40, halign: "right", fontSize: 6.2, fontStyle: "bold", overflow: "ellipsize", cellPadding: { top: 2, right: 1.2, bottom: 2, left: 1.2 } }
       } : {
-        0: { cellWidth: 98, halign: "left" },
-        1: { cellWidth: 14, halign: "center" },
-        2: { cellWidth: 34, halign: "right" },
-        3: { cellWidth: 34, halign: "right", fontStyle: "bold" }
+        0: { cellWidth: 99, halign: "left", fontSize: 6.6 },
+        1: { cellWidth: 12, halign: "center", fontSize: 6.2 },
+        2: { cellWidth: 32, halign: "right", fontSize: 6.2, overflow: "ellipsize" },
+        3: { cellWidth: 37, halign: "right", fontSize: 6.2, fontStyle: "bold", overflow: "ellipsize" }
       },
       didDrawPage: () => {
         if (doc.internal.getCurrentPageInfo().pageNumber > 1) drawContinuationHeader(continuationDocumentTitle);
@@ -883,7 +891,7 @@
       headStyles: { fillColor: [239, 244, 249], textColor: [36, 54, 75], fontStyle: "bold", fontSize: 6.6, cellPadding: { top: 2.8, right: 2, bottom: 2.8, left: 2 } },
       bodyStyles: { minCellHeight: 5.5 },
       footStyles: { fillColor: [8, 20, 36], textColor: [245, 249, 255], fontStyle: "bold", fontSize: 8.1, cellPadding: { top: 3, right: 2, bottom: 3, left: 2 } },
-      columnStyles: { 0: { cellWidth: 75, halign: "left" }, 1: { cellWidth: 37, halign: "right", fontStyle: "bold" } },
+      columnStyles: { 0: { cellWidth: 68, halign: "left", fontSize: 6.7 }, 1: { cellWidth: 44, halign: "right", fontSize: 6.4, fontStyle: "bold", overflow: "ellipsize" } },
       didDrawPage: () => {
         if (doc.internal.getCurrentPageInfo().pageNumber > 1) drawContinuationHeader(continuationDocumentTitle);
       }
