@@ -1,0 +1,26 @@
+BYTECH STORE V12.6.3 — CUPONES ACUMULABLES Y NUEVO DISEÑO
+
+CAMBIOS
+- El formulario para crear cupones incluye la casilla “Permitir acumular con otros descuentos”.
+- La casilla viene desmarcada por defecto para conservar la política anterior.
+- Si está marcada, el cupón se puede combinar con promociones de catálogo, descuentos manuales por artículo y el descuento general de la venta (en los productos incluidos).
+- Si no está marcada, el sistema impide combinar el cupón con el descuento general, tanto en la interfaz como en la función transaccional de Supabase.
+- El descuento general se distribuye proporcionalmente sobre los productos elegibles antes de calcular el descuento del cupón.
+- El cupón muestra su política de acumulación en la lista, el estado aplicado en facturación y el PDF.
+- Si la casilla no está marcada, se bloquea el cupón cuando alguno de sus productos elegibles ya tiene una promoción de catálogo, descuento manual por artículo o descuento general en la venta.
+- El fondo del cupón fue rediseñado sin logo incorporado.
+- El logo del PDF se vuelve a consultar desde site_settings.logo_url en Supabase cada vez que se genera el cupón, para reflejar los cambios del logo sin editar la imagen de fondo.
+
+ACTUALIZACIÓN DE SUPABASE
+1. Abrir Supabase → SQL Editor.
+2. Ejecutar: supabase/upgrade_cupones_acumulables_v1263.sql
+3. La migración añade allow_with_other_discounts (por defecto false) y actualiza la función transaccional de ventas.
+4. No elimina ni modifica el contenido de los cupones existentes. Los existentes quedan como no acumulables, manteniendo el comportamiento previo.
+
+PUBLICACIÓN
+1. Sustituir el sitio por el contenido de la carpeta bytech-store.
+2. Recargar el panel de Gestión Comercial con Ctrl + Shift + R.
+3. Crear un cupón de prueba con la casilla marcada y otro sin marcar para verificar ambos comportamientos.
+
+IMPORTANTE
+La migración SQL es necesaria para que la regla se aplique también del lado de la base de datos y no dependa solo del navegador.

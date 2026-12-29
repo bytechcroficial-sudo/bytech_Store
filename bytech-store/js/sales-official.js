@@ -16,6 +16,7 @@
   let selectedCustomer = null;
   let customerLookupToken = 0;
   let logoDataUrl = "";
+  let couponBackgroundDataUrl = "";
   let reportTruncated = false;
   let proformasCache = [];
   let couponsCache = [];
@@ -113,28 +114,42 @@
     const type = $("saleDiscountType")?.value || "amount";
     const raw = discountEnabled ? Math.max(0, Number($("saleDiscountValue")?.value) || 0) : 0;
     const requestedExtra = type === "percent" ? netBeforeExtra * raw / 100 : raw;
-    let extraDiscount = Math.min(netBeforeExtra, Math.max(0, requestedExtra));
-    let couponDiscount = activeCoupon ? Math.min(netBeforeExtra, Number(activeCoupon.discount_amount) || 0) : 0;
+    const requestedExtraDiscount = Math.min(netBeforeExtra, Math.max(0, requestedExtra));
+    const canStackCoupon = Boolean(activeCoupon?.allow_with_other_discounts);
+    const extraDiscount = activeCoupon && !canStackCoupon ? 0 : requestedExtraDiscount;
+    let couponDiscount = 0;
+    if (activeCoupon) {
+      const eligibleIds = Array.isArray(activeCoupon.product_ids) && activeCoupon.product_ids.length
+        ? new Set(activeCoupon.product_ids.map(String)) : null;
+      const eligibleSubtotal = selectedItems.reduce((sum, item) => {
+        if (eligibleIds && !eligibleIds.has(String(item.product.id))) return sum;
+        return sum + itemLineBase(item) - itemDiscountAmount(item);
+      }, 0);
+      const allocatedGeneralDiscount = netBeforeExtra > 0
+        ? extraDiscount * (eligibleSubtotal / netBeforeExtra) : 0;
+      const couponBase = Math.max(0, eligibleSubtotal - allocatedGeneralDiscount);
+      couponDiscount = activeCoupon.discount_type === "percent"
+        ? Math.round(couponBase * Number(activeCoupon.discount_value || 0)) / 100
+        : Math.min(couponBase, Number(activeCoupon.discount_value || 0));
+      couponDiscount = Math.round(couponDiscount * 100) / 100;
+    }
     const shippingIncluded = Boolean($("shippingIncluded")?.checked);
     const enteredShipping = Math.max(0, Number($("shippingCost")?.value) || 0);
     const shippingCost = shippingIncluded ? enteredShipping : 0;
     if (activeProformaData) {
-      extraDiscount = Number(activeProformaData.sale_discount_total || 0);
-      couponDiscount = 0;
       return {
         gross: Number(activeProformaData.subtotal || gross),
         netBeforeExtra: Number(activeProformaData.subtotal_after_product_discount || netBeforeExtra),
         productDiscount: Number(activeProformaData.product_discount_total || productDiscount),
-        extraDiscount, couponDiscount,
+        extraDiscount: Number(activeProformaData.sale_discount_total || 0), couponDiscount: 0,
         shippingIncluded: Boolean(activeProformaData.shipping_included),
         shippingCost: Number(activeProformaData.shipping_cost || 0),
         merchandiseTotal: Math.max(0, Number(activeProformaData.total || 0) - Number(activeProformaData.shipping_cost || 0)),
         total: Number(activeProformaData.total || 0)
       };
     }
-    const effectiveExtra = activeCoupon ? 0 : extraDiscount;
-    const merchandiseTotal = Math.max(0, netBeforeExtra - effectiveExtra - couponDiscount);
-    return { gross, netBeforeExtra, productDiscount, extraDiscount: effectiveExtra, couponDiscount, shippingIncluded, shippingCost, merchandiseTotal, total: merchandiseTotal + shippingCost };
+    const merchandiseTotal = Math.max(0, netBeforeExtra - extraDiscount - couponDiscount);
+    return { gross, netBeforeExtra, productDiscount, extraDiscount, couponDiscount, shippingIncluded, shippingCost, merchandiseTotal, total: merchandiseTotal + shippingCost };
   }
 
   function unitCount() {
@@ -191,23 +206,23 @@
     adminReady = true;
   }
 
-  async function imageBlobToPngDataUrl(blob) {
+  async function imageBlobToDataUrl(blob, outputType = "image/png", quality = 0.92) {
     const objectUrl = URL.createObjectURL(blob);
     try {
       const image = await new Promise((resolve, reject) => {
         const img = new Image();
         img.onload = () => resolve(img);
-        img.onerror = () => reject(new Error("No se pudo abrir la imagen del logo."));
+        img.onerror = () => reject(new Error("No se pudo abrir la imagen para el PDF."));
         img.src = objectUrl;
       });
-      const scale = Math.min(1, 1400 / Math.max(image.naturalWidth, image.naturalHeight));
+      const scale = Math.min(1, 1600 / Math.max(image.naturalWidth, image.naturalHeight));
       const canvas = document.createElement("canvas");
       canvas.width = Math.max(1, Math.round(image.naturalWidth * scale));
       canvas.height = Math.max(1, Math.round(image.naturalHeight * scale));
       const context = canvas.getContext("2d");
-      if (!context) throw new Error("No se pudo preparar el logo para el PDF.");
+      if (!context) throw new Error("No se pudo preparar la imagen para el PDF.");
       context.drawImage(image, 0, 0, canvas.width, canvas.height);
-      return canvas.toDataURL("image/png");
+      return outputType === "image/jpeg" ? canvas.toDataURL(outputType, quality) : canvas.toDataURL(outputType);
     } finally {
       URL.revokeObjectURL(objectUrl);
     }
@@ -229,10 +244,24 @@
       if (!response.ok) throw new Error(`No se pudo descargar el logo desde Supabase (${response.status}).`);
       const blob = await response.blob();
       if (!String(blob.type || "").startsWith("image/")) throw new Error("El archivo configurado como logo no es una imagen válida.");
-      logoDataUrl = await imageBlobToPngDataUrl(blob);
+      logoDataUrl = await imageBlobToDataUrl(blob, "image/png");
     } catch (error) {
       console.error("No se pudo cargar el logo de Supabase para el PDF:", error);
       logoDataUrl = "";
+    }
+  }
+
+
+  async function loadCouponBackgroundForPdf() {
+    try {
+      const response = await fetch("assets/bytech-coupon-background.jpg?v=12.6.3", { cache: "no-cache", credentials: "same-origin" });
+      if (!response.ok) throw new Error(`No se pudo cargar el fondo del cupón (${response.status}).`);
+      const blob = await response.blob();
+      if (!String(blob.type || "").startsWith("image/")) throw new Error("El fondo del cupón no es una imagen válida.");
+      couponBackgroundDataUrl = await imageBlobToDataUrl(blob, "image/jpeg", 0.94);
+    } catch (error) {
+      couponBackgroundDataUrl = "";
+      console.warn("No se pudo cargar el fondo de cupones de Bytech:", error);
     }
   }
 
@@ -373,10 +402,11 @@
     $("salePromoSubtotalRow").classList.toggle("hidden", totals.productDiscount <= 0.009);
     $("saleProductDiscountRow").classList.toggle("hidden", totals.productDiscount <= 0.009);
     $("saleExtraDiscountRow").classList.toggle("hidden", totals.extraDiscount <= 0.009);
-    $("saleDiscountFields").classList.toggle("hidden", !$("saleDiscountEnabled").checked || Boolean(activeCoupon) || Boolean(activeProformaId));
-    $("saleDiscountEnabled").disabled = Boolean(activeCoupon) || Boolean(activeProformaId);
-    $("saleDiscountType").disabled = Boolean(activeCoupon) || Boolean(activeProformaId);
-    $("saleDiscountValue").disabled = Boolean(activeCoupon) || Boolean(activeProformaId);
+    const couponBlocksGeneralDiscount = Boolean(activeCoupon && !activeCoupon.allow_with_other_discounts);
+    $("saleDiscountFields").classList.toggle("hidden", !$("saleDiscountEnabled").checked || couponBlocksGeneralDiscount || Boolean(activeProformaId));
+    $("saleDiscountEnabled").disabled = couponBlocksGeneralDiscount || Boolean(activeProformaId);
+    $("saleDiscountType").disabled = couponBlocksGeneralDiscount || Boolean(activeProformaId);
+    $("saleDiscountValue").disabled = couponBlocksGeneralDiscount || Boolean(activeProformaId);
     $("shippingIncluded").disabled = Boolean(activeProformaId);
     $("shippingCost").disabled = Boolean(activeProformaId);
     $("saleCouponCode").disabled = Boolean(activeProformaId);
@@ -389,7 +419,7 @@
         $("initialPaymentAmount").value = String(Math.max(0.01, Math.round((Number(totals.total) * 0.3) * 100) / 100));
       }
     }
-    if (activeCoupon) { $("saleDiscountEnabled").checked = false; $("saleDiscountValue").value = "0"; }
+    if (couponBlocksGeneralDiscount) { $("saleDiscountEnabled").checked = false; $("saleDiscountValue").value = "0"; }
     if (activeProformaId) { $("saleDiscountEnabled").checked = false; $("saleDiscountValue").value = "0"; }
     $("shippingCostWrap").classList.toggle("hidden", !totals.shippingIncluded);
     $("saleShippingRow").classList.toggle("hidden", !totals.shippingIncluded);
@@ -504,35 +534,42 @@
     }
   }
 
-  function clearForm() {
-    $("saleForm").reset();
+  function clearForm({ silent = false, keepSaveButtonDisabled = false } = {}) {
+    const form = $("saleForm");
+    form.reset();
     selectedItems = [];
-    clearSaleCustomer();
-    $("saleDiscountEnabled").checked = false;
-    $("saleDiscountValue").value = "0";
-    $("shippingIncluded").checked = false;
-    $("shippingCost").value = "0";
-    $("productSearchQty").value = "1";
     activeCoupon = null;
     activeProformaId = null;
     activeProformaData = null;
     editingProformaId = null;
+
+    // No depender únicamente del evento reset: estos valores alimentan estados ocultos,
+    // resúmenes y cálculos que deben volver siempre a una venta nueva.
+    ["sellerName", "sellerId", "sellerContact", "saleNotes", "productSearch", "saleCouponCode"].forEach(id => {
+      if ($(id)) $(id).value = "";
+    });
+    $("saleDiscountEnabled").checked = false;
+    $("saleDiscountType").value = "amount";
+    $("saleDiscountValue").value = "0";
+    $("shippingIncluded").checked = false;
+    $("shippingCost").value = "0";
+    $("productSearchQty").value = "1";
+    $("paymentMode").value = "full";
+    $("paymentMethod").value = "No especificado";
+    $("initialPaymentWrap").classList.add("hidden");
     $("createProformaBtn").textContent = "Generar proforma PDF";
-    // Si el formulario se limpia mientras el botón está ocupado, su etiqueta por defecto
-    // debe prevalecer sobre el HTML guardado temporalmente por setBusy().
+    // La etiqueta normal debe prevalecer sobre el HTML que setBusy() guardó temporalmente.
     delete $("createProformaBtn").dataset.originalText;
-    $("saveSaleBtn").disabled = false;
+    $("saveSaleBtn").disabled = Boolean(keepSaveButtonDisabled);
     $("saveSaleBtn").innerHTML = '<span>Registrar venta y generar PDF</span><b>↗</b>';
     delete $("saveSaleBtn").dataset.originalText;
-    $("saleCouponCode").value = "";
     $("saleCouponStatus").textContent = "Opcional. El cupón no se combina con el descuento adicional general.";
     $("clearSaleCouponBtn").classList.add("hidden");
-    $("initialPaymentWrap").classList.add("hidden");
-    $("paymentMode").value = "full";
+    clearSaleCustomer();
     renderSearchResults();
     renderCart();
     updateSummaryFields();
-    setStatus("Formulario limpio.");
+    if (!silent) setStatus("Formulario limpio.");
     $("productSearch").focus();
   }
 
@@ -747,6 +784,11 @@
       y += Math.max(5, sellerLines.length * 3.5 + 1);
     }
 
+    const continuationDocumentTitle = isProforma ? "BYTECH COSTA RICA  ·  PROFORMA COMERCIAL" : "BYTECH COSTA RICA  ·  COMPROBANTE DE VENTA";
+    ensureSpace(17, continuationDocumentTitle);
+    const hasItemDiscounts = items.some(item =>
+      Number(item.product_discount_total || 0) + Number(item.item_discount_total || 0) > 0.009
+    );
     sectionTitle("Detalle de productos", `${items.length} ${items.length === 1 ? "línea" : "líneas"}`);
     const tableRows = items.map(item => {
       const quantity = Number(item.quantity || 0);
@@ -763,34 +805,42 @@
         notes.push(`Descuento especial: ${item.item_discount_type === "percent" ? `${Number(item.item_discount_value || 0)}%` : pdfMoney(item.item_discount_value || 0)}`);
       }
       if (item.item_discount_type === "percent" && Number(item.item_discount_value || 0) >= 100) notes.push("REGALÍA");
-      return [
+      const row = [
         [detail, ...notes].filter(Boolean).join("\n"),
         String(quantity),
-        pdfMoney(regularUnit),
-        discountTotal > .009 ? `- ${pdfMoney(discountTotal)}` : "—",
-        pdfMoney(item.line_total ?? Math.max(0, Number(item.unit_price || 0) * quantity - specialDiscount))
+        pdfMoney(regularUnit)
       ];
+      if (hasItemDiscounts) row.push(discountTotal > .009 ? `- ${pdfMoney(discountTotal)}` : "—");
+      row.push(pdfMoney(item.line_total ?? Math.max(0, Number(item.unit_price || 0) * quantity - specialDiscount)));
+      return row;
     });
-    const continuationDocumentTitle = isProforma ? "BYTECH COSTA RICA  ·  PROFORMA COMERCIAL" : "BYTECH COSTA RICA  ·  COMPROBANTE DE VENTA";
     doc.autoTable({
       startY: y,
-      head: [["PRODUCTO / DESCRIPCIÓN", "CANT.", "PRECIO UNITARIO", "DESCUENTO", "TOTAL LÍNEA"]],
+      head: [hasItemDiscounts
+        ? ["PRODUCTO / DESCRIPCIÓN", "CANT.", "PRECIO UNITARIO", "DESCUENTO", "TOTAL LÍNEA"]
+        : ["PRODUCTO / DESCRIPCIÓN", "CANT.", "PRECIO UNITARIO", "TOTAL LÍNEA"]
+      ],
       body: tableRows,
       theme: "striped",
       margin: { left, right: pageWidth - right, bottom: 23 },
       styles: {
-        font: "helvetica", fontSize: 6.7, cellPadding: 2.0,
+        font: "helvetica", fontSize: 7.2, cellPadding: 2.35,
         textColor: [47, 64, 83], lineColor: [229, 235, 242], lineWidth: .15,
-        overflow: "linebreak", valign: "middle", minCellHeight: 7
+        overflow: "linebreak", valign: "middle", minCellHeight: 7.5
       },
-      headStyles: { fillColor: [10, 24, 42], textColor: [235, 243, 252], fontStyle: "bold", fontSize: 6.3, cellPadding: 2.3 },
+      headStyles: { fillColor: [10, 24, 42], textColor: [235, 243, 252], fontStyle: "bold", fontSize: 6.5, cellPadding: 2.5 },
       alternateRowStyles: { fillColor: [247, 250, 253] },
-      columnStyles: {
+      columnStyles: hasItemDiscounts ? {
         0: { cellWidth: 84, halign: "left" },
         1: { cellWidth: 12, halign: "center" },
         2: { cellWidth: 28, halign: "right" },
         3: { cellWidth: 28, halign: "right" },
         4: { cellWidth: 28, halign: "right", fontStyle: "bold" }
+      } : {
+        0: { cellWidth: 98, halign: "left" },
+        1: { cellWidth: 14, halign: "center" },
+        2: { cellWidth: 34, halign: "right" },
+        3: { cellWidth: 34, halign: "right", fontStyle: "bold" }
       },
       didDrawPage: () => {
         if (doc.internal.getCurrentPageInfo().pageNumber > 1) drawContinuationHeader(continuationDocumentTitle);
@@ -798,24 +848,21 @@
     });
     y = doc.lastAutoTable.finalY + 6;
 
-    // Resumen con anchuras compactas y fijas. Los importes nunca comparten celda con etiquetas largas.
-    const summaryWidth = 108;
+    // Resumen comercial simplificado: monto base, solo descuentos aplicables, envío y total.
+    // Se eliminan subtotales intermedios para que el cliente identifique el importe final de inmediato.
+    const summaryWidth = 112;
     const summaryX = right - summaryWidth;
     const saleGross = Number(sale.subtotal ?? sale.total ?? 0);
-    const productDiscount = Number(sale.product_discount_total || 0);
-    const couponDiscount = Number(sale.coupon_discount_total || 0);
+    const productDiscount = Math.max(0, Number(sale.product_discount_total || 0));
+    const couponDiscount = Math.max(0, Number(sale.coupon_discount_total || 0));
     const extraSaleDiscount = Math.max(0, Number(sale.sale_discount_total || 0) - couponDiscount);
     const shippingIncluded = Boolean(sale.shipping_included);
-    const shippingCost = shippingIncluded ? Number(sale.shipping_cost || 0) : 0;
-    const finalMerchandiseSubtotal = Math.max(0, finalTotal - shippingCost);
-    const subtotalAfterProductDiscount = Number(sale.subtotal_after_product_discount ?? Math.max(0, saleGross - productDiscount));
-    const summaryRows = [["Subtotal antes de descuentos", pdfMoney(saleGross)]];
-    if (productDiscount > .009) summaryRows.push(["Descuentos por producto", `- ${pdfMoney(productDiscount)}`]);
-    if (productDiscount > .009) summaryRows.push(["Subtotal tras descuentos por producto", pdfMoney(subtotalAfterProductDiscount)]);
-    if (extraSaleDiscount > .009) summaryRows.push(["Descuento adicional", `- ${pdfMoney(extraSaleDiscount)}`]);
-    if (couponDiscount > .009) summaryRows.push([`Cupón ${sale.coupon_code || "promocional"}`, `- ${pdfMoney(couponDiscount)}`]);
-    summaryRows.push(["Subtotal neto", pdfMoney(finalMerchandiseSubtotal)]);
-    if (shippingIncluded) summaryRows.push(["Envío", shippingCost > 0 ? pdfMoney(shippingCost) : "Gratis"]);
+    const shippingCost = shippingIncluded ? Math.max(0, Number(sale.shipping_cost || 0)) : 0;
+    const summaryRows = [["Monto", pdfMoney(saleGross)]];
+    if (productDiscount > .009) summaryRows.push(["Descuentos por producto", `− ${pdfMoney(productDiscount)}`]);
+    if (extraSaleDiscount > .009) summaryRows.push(["Descuento adicional", `− ${pdfMoney(extraSaleDiscount)}`]);
+    if (couponDiscount > .009) summaryRows.push(["Descuento por cupón", `− ${pdfMoney(couponDiscount)}`]);
+    if (shippingIncluded) summaryRows.push(["Envío", shippingCost > .009 ? pdfMoney(shippingCost) : "Gratis"]);
 
     const summaryEstimatedHeight = 12 + summaryRows.length * 6.1;
     if (y + summaryEstimatedHeight > bottomLimit) {
@@ -825,18 +872,18 @@
     }
     doc.autoTable({
       startY: y,
-      head: [["RESUMEN DE LA VENTA", "MONTO"]],
+      head: [["DETALLE", "MONTO"]],
       body: summaryRows,
       foot: [[isCancelled ? "TOTAL ANULADO" : "TOTAL", pdfMoney(finalTotal)]],
       showFoot: "lastPage",
       tableWidth: summaryWidth,
       margin: { left: summaryX, right: pageWidth - right, bottom: 23 },
-      theme: "grid",
-      styles: { font: "helvetica", fontSize: 6.6, cellPadding: 2.0, textColor: [47, 64, 83], lineColor: [229, 235, 242], lineWidth: .15, overflow: "linebreak", valign: "middle" },
-      headStyles: { fillColor: [239, 244, 249], textColor: [36, 54, 75], fontStyle: "bold", fontSize: 6.3, cellPadding: 2.2 },
-      bodyStyles: { minCellHeight: 5 },
-      footStyles: { fillColor: [8, 20, 36], textColor: [245, 249, 255], fontStyle: "bold", fontSize: 7.8, cellPadding: 2.6 },
-      columnStyles: { 0: { cellWidth: 73, halign: "left" }, 1: { cellWidth: 35, halign: "right", fontStyle: "bold" } },
+      theme: "plain",
+      styles: { font: "helvetica", fontSize: 7.1, cellPadding: { top: 2.5, right: 2, bottom: 2.5, left: 2 }, textColor: [47, 64, 83], lineWidth: 0, overflow: "linebreak", valign: "middle" },
+      headStyles: { fillColor: [239, 244, 249], textColor: [36, 54, 75], fontStyle: "bold", fontSize: 6.6, cellPadding: { top: 2.8, right: 2, bottom: 2.8, left: 2 } },
+      bodyStyles: { minCellHeight: 5.5 },
+      footStyles: { fillColor: [8, 20, 36], textColor: [245, 249, 255], fontStyle: "bold", fontSize: 8.1, cellPadding: { top: 3, right: 2, bottom: 3, left: 2 } },
+      columnStyles: { 0: { cellWidth: 75, halign: "left" }, 1: { cellWidth: 37, halign: "right", fontStyle: "bold" } },
       didDrawPage: () => {
         if (doc.internal.getCurrentPageInfo().pageNumber > 1) drawContinuationHeader(continuationDocumentTitle);
       }
@@ -844,22 +891,23 @@
     y = doc.lastAutoTable.finalY + 6;
 
     if (isProforma) {
-      ensureSpace(24, continuationDocumentTitle);
+      ensureSpace(30, continuationDocumentTitle);
       doc.setFillColor(246, 249, 252);
       doc.setDrawColor(229, 235, 242);
-      doc.roundedRect(left, y, width, 18, 2, 2, "FD");
+      doc.roundedRect(left, y, width, 25, 2, 2, "FD");
       doc.setFont("helvetica", "bold");
       doc.setFontSize(6.2);
       doc.setTextColor(117, 135, 155);
       doc.text("VIGENCIA DE LA COTIZACIÓN", left + 5, y + 6);
-      doc.setFont("helvetica", "normal");
-      doc.setFontSize(7.5);
+      doc.setFont("helvetica", "bold");
+      doc.setFontSize(8);
       doc.setTextColor(42, 60, 81);
-      doc.text(sale.expires_at ? `Hasta ${sale.expires_at}` : "Máximo 3 días naturales desde su emisión", left + 5, y + 12);
-      doc.setFontSize(6.4);
+      doc.text(sale.expires_at ? `Hasta ${sale.expires_at}` : "Máximo 3 días naturales desde su emisión", left + 5, y + 13);
+      doc.setFont("helvetica", "normal");
+      doc.setFontSize(6.2);
       doc.setTextColor(125, 91, 97);
-      doc.text("Documento de cotización comercial. No constituye factura ni reserva existencias.", right - 2, y + 12, { align: "right" });
-      y += 22;
+      doc.text("Cotización comercial: no es factura ni reserva existencias.", left + 5, y + 20);
+      y += 29;
     } else {
       // La primera página únicamente muestra el método de pago. Abonos y saldos se detallan
       // exclusivamente en la página siguiente cuando la venta fue registrada como apartado.
@@ -1361,12 +1409,23 @@
   }
 
   async function refreshCommercialDataAfterSave() {
-    // Primero se actualizan productos y clientes para que los listados dependientes usen datos nuevos.
+    // Dos fases: primero los datos maestros; después los documentos que dependen de ellos.
+    // Así los selectores de clientes/productos y los reportes nunca quedan con referencias viejas.
     const firstPass = await Promise.allSettled([loadProducts(), loadCustomers()]);
     const secondPass = await Promise.allSettled([loadReportSales(), loadProformas(), loadCoupons()]);
     const errors = [...firstPass, ...secondPass]
       .filter(result => result.status === "rejected")
       .map(result => result.reason?.message || "No se pudo actualizar uno de los módulos.");
+
+    // Recalcular también el panel de venta y el resumen lateral, aunque alguna pestaña no esté abierta.
+    // Las funciones conservan los filtros de búsqueda actuales de cada listado.
+    try {
+      renderSearchResults();
+      renderCart();
+      updateSummaryFields();
+    } catch (renderError) {
+      errors.push(renderError?.message || "No se pudo redibujar el formulario de venta.");
+    }
     return [...new Set(errors)];
   }
 
@@ -1845,6 +1904,12 @@ Importante: hay ${fmtMoney(received)} registrados como recibidos. La anulación 
         finalMessage += ` No se pudo generar el PDF: ${pdfError.message || pdfError}`;
       }
 
+      // El registro ya existe: limpiar inmediatamente después de emitir el comprobante.
+      // Se mantiene bloqueado el botón mientras termina el correo y la actualización de paneles.
+      clearForm({ silent: true, keepSaveButtonDisabled: true });
+      // Iniciar la recarga de todos los módulos de inmediato y dejarla correr junto al correo.
+      const refreshPromise = refreshCommercialDataAfterSave();
+
       if (sale.customer_email) {
         try {
           const emailResult = await sendReceiptEmail(sale);
@@ -1862,9 +1927,17 @@ Importante: hay ${fmtMoney(received)} registrados como recibidos. La anulación 
         finalMessage += " No se indicó correo para el cliente.";
       }
 
-      // El formulario se restablece por completo y se vuelven a consultar los datos persistidos.
-      clearForm();
-      const refreshWarnings = await refreshCommercialDataAfterSave();
+      const refreshWarnings = await refreshPromise;
+      // El correo puede terminar después de que el historial ya se haya consultado.
+      // Sin otra consulta completa, sincronizamos en memoria su marca de envío.
+      if (sale.email_sent_at) {
+        const cachedSale = reportSalesAll.find(row => row.id === sale.id);
+        if (cachedSale) {
+          cachedSale.email_sent_at = sale.email_sent_at;
+          cachedSale.email_delivery_id = sale.email_delivery_id;
+          renderInvoiceList();
+        }
+      }
       if (refreshWarnings.length) {
         operationWarning = true;
         finalMessage += ` No se pudieron actualizar algunos módulos: ${refreshWarnings.join(" · ")}`;
@@ -2329,7 +2402,6 @@ Importante: hay ${fmtMoney(received)} registrados como recibidos. La anulación 
   async function applySaleCoupon() {
     if (activeProformaId) return setStatus("Quitá la conversión de proforma antes de aplicar un cupón.", "error");
     if (!selectedItems.length) return setStatus("Agregá productos antes de aplicar un cupón.", "error");
-    if ($("saleDiscountEnabled").checked && Number($("saleDiscountValue").value || 0) > 0) return setStatus("Quitá el descuento adicional para aplicar un cupón.", "error");
     const code = $("saleCouponCode").value.trim().toUpperCase();
     if (!code) return setStatus("Escribí el código del cupón.", "error");
     const totals = saleTotals();
@@ -2346,24 +2418,39 @@ Importante: hay ${fmtMoney(received)} registrados como recibidos. La anulación 
       if (error) throw error;
       const coupon = Array.isArray(data) ? data[0] : data;
       if (!coupon) throw new Error("No se pudo validar el cupón.");
+      const storedCoupon = couponsCache.find(row => String(row.code || "").toUpperCase() === code);
+      if (!storedCoupon) throw new Error("No se encontró la configuración del cupón. Actualizá el listado de cupones y volvé a intentarlo.");
+      coupon.allow_with_other_discounts = Boolean(storedCoupon.allow_with_other_discounts);
+      coupon.discount_type = coupon.discount_type || storedCoupon.discount_type;
+      coupon.discount_value = Number(coupon.discount_value ?? storedCoupon.discount_value ?? 0);
       if (coupon.audience === "individual" && coupon.assigned_customer_id !== (selectedCustomer?.id || null)) throw new Error("Este cupón es individual y está asignado a otro cliente.");
-      let eligibleSubtotal = totals.netBeforeExtra;
-      if (Array.isArray(coupon.product_ids) && coupon.product_ids.length) {
-        const allowed = new Set(coupon.product_ids.map(String));
-        const eligible = selectedItems.filter(item => allowed.has(String(item.product.id)));
-        if (!eligible.length) throw new Error("Este cupón no aplica a los productos seleccionados.");
-        eligibleSubtotal = eligible.reduce((sum, item) => sum + itemLineBase(item) - itemDiscountAmount(item), 0);
+      const eligibleIds = Array.isArray(coupon.product_ids) && coupon.product_ids.length
+        ? new Set(coupon.product_ids.map(String)) : null;
+      const eligibleItems = selectedItems.filter(item => !eligibleIds || eligibleIds.has(String(item.product.id)));
+      const hasCatalogPromotion = eligibleItems.some(item => regularPrice(item.product) - effectivePrice(item.product) > 0.009);
+      const hasItemDiscount = eligibleItems.some(item => itemDiscountAmount(item) > 0.009);
+      if (!coupon.allow_with_other_discounts && (totals.extraDiscount > 0.009 || hasCatalogPromotion || hasItemDiscount)) {
+        throw new Error("Este cupón no permite acumularse con otros descuentos. Desactivá el descuento general y quitá las promociones o descuentos por artículo de los productos incluidos, o usá un cupón acumulable.");
       }
+      const eligibleSubtotalBeforeGeneral = eligibleItems.reduce((sum, item) => {
+        return sum + itemLineBase(item) - itemDiscountAmount(item);
+      }, 0);
+      if (eligibleSubtotalBeforeGeneral <= 0) throw new Error("Este cupón no aplica a los productos seleccionados.");
+      const allocatedGeneralDiscount = coupon.allow_with_other_discounts && totals.netBeforeExtra > 0
+        ? totals.extraDiscount * (eligibleSubtotalBeforeGeneral / totals.netBeforeExtra) : 0;
+      const eligibleSubtotal = Math.max(0, eligibleSubtotalBeforeGeneral - allocatedGeneralDiscount);
       if (eligibleSubtotal + 0.009 < Number(coupon.min_purchase_amount || 0)) throw new Error(`La compra mínima aplicable para este cupón es ${fmtMoney(coupon.min_purchase_amount)}.`);
-      coupon.discount_amount = coupon.discount_type === "percent" ? Math.round(eligibleSubtotal * Number(coupon.discount_value) / 100 * 100) / 100 : Math.min(eligibleSubtotal, Number(coupon.discount_value));
+      coupon.discount_amount = coupon.discount_type === "percent"
+        ? Math.round(eligibleSubtotal * Number(coupon.discount_value) / 100 * 100) / 100
+        : Math.min(eligibleSubtotal, Number(coupon.discount_value));
       coupon.discount_amount = Math.round(coupon.discount_amount * 100) / 100;
       coupon.code = coupon.coupon_code || code;
       activeCoupon = coupon;
-      $("saleCouponCode").value = coupon.coupon_code;
-      $("saleCouponStatus").textContent = `${coupon.coupon_code}: descuento ${fmtMoney(coupon.discount_amount)} aplicado. Vence: ${coupon.expires_on || "sin fecha"}.`;
+      $("saleCouponCode").value = coupon.coupon_code || code;
+      $("saleCouponStatus").textContent = `${coupon.coupon_code || code}: descuento ${fmtMoney(coupon.discount_amount)} aplicado. ${coupon.allow_with_other_discounts ? "Acumulable con otros descuentos." : "No acumulable con otros descuentos."} Vence: ${coupon.expires_on || "sin fecha"}.`;
       $("clearSaleCouponBtn").classList.remove("hidden");
       renderCartTotals();
-      setStatus(`Cupón ${coupon.coupon_code} validado. El descuento se confirmará al registrar la venta.`, "success");
+      setStatus(`Cupón ${coupon.coupon_code || code} validado. El descuento se confirmará al registrar la venta.`, "success");
     } catch (error) {
       activeCoupon = null;
       $("clearSaleCouponBtn").classList.add("hidden");
@@ -2473,6 +2560,7 @@ Importante: hay ${fmtMoney(received)} registrados como recibidos. La anulación 
         <small>Descuento: ${esc(value)} · Compra mínima: ${esc(fmtMoney(coupon.min_purchase_amount))}</small>
         <small>Vigencia: ${esc(coupon.starts_on || "Desde ahora")} – ${esc(coupon.expires_on || "Fecha no definida")} · ${esc(uses)}</small>
         <small>Máximo por cliente: ${Number(coupon.per_customer_limit || 1)} · ${coupon.audience === "individual" ? "Individual" : "Público"}</small>
+        <small>${coupon.allow_with_other_discounts ? "Acumulable con otros descuentos" : "No acumulable con otros descuentos"}</small>
         <small>Aplicación: ${Array.isArray(coupon.product_ids) && coupon.product_ids.length ? `${coupon.product_ids.length} producto(s) seleccionado(s)` : "Todos los productos"}${coupon.audience === "individual" ? ` · Cliente: ${esc(customersCache.find(c => c.id === coupon.assigned_customer_id)?.name || "Asignado")}` : ""}</small></div>
         <div class="sales-report-actions"><button type="button" data-coupon-action="pdf" data-coupon-id="${esc(coupon.id)}">PDF del cupón</button><button type="button" data-coupon-action="toggle" data-coupon-id="${esc(coupon.id)}">${coupon.is_active ? "Desactivar" : "Activar"}</button></div></article>`;
     }).join("");
@@ -2495,7 +2583,7 @@ Importante: hay ${fmtMoney(received)} registrados como recibidos. La anulación 
     const headers = [
       "codigo_cupon", "estado_cupon", "tipo_descuento", "valor_descuento", "fecha_inicio", "fecha_vencimiento",
       "usos_registrados", "limite_usos_totales", "limite_por_cliente", "distribucion", "cliente_asignado",
-      "alcance_productos", "estado_uso", "fecha_uso", "cliente_que_uso", "identificador_cliente",
+      "alcance_productos", "acumulable_con_otros_descuentos", "estado_uso", "fecha_uso", "cliente_que_uso", "identificador_cliente",
       "numero_venta", "id_venta", "monto_descuento_crc", "estado_venta", "total_venta_crc", "motivo_anulacion"
     ];
     const rows = [];
@@ -2511,7 +2599,8 @@ Importante: hay ${fmtMoney(received)} registrados como recibidos. La anulación 
         coupon.code, couponCurrentStatus(coupon), coupon.discount_type === "percent" ? "Porcentaje" : "Monto fijo",
         coupon.discount_value, coupon.starts_on || "", coupon.expires_on || "", uses.length,
         coupon.usage_limit, coupon.per_customer_limit, coupon.audience === "individual" ? "Individual" : "Publico",
-        assignedCustomer?.name || "", Array.isArray(coupon.product_ids) && coupon.product_ids.length ? `${coupon.product_ids.length} productos seleccionados` : "Todos los productos"
+        assignedCustomer?.name || "", Array.isArray(coupon.product_ids) && coupon.product_ids.length ? `${coupon.product_ids.length} productos seleccionados` : "Todos los productos",
+        coupon.allow_with_other_discounts ? "true" : "false"
       ];
       if (!uses.length) {
         rows.push([...base, "Sin uso registrado", "", "", "", "", "", "", "", "", ""]);
@@ -2567,6 +2656,7 @@ Importante: hay ${fmtMoney(received)} registrados como recibidos. La anulación 
         audience,
         assigned_customer_id: audience === "individual" ? assignedCustomerId : null,
         product_ids: productIds,
+        allow_with_other_discounts: Boolean($("couponAllowWithOtherDiscounts")?.checked),
         is_active: true,
         created_by: currentUser?.id || null
       });
@@ -2589,78 +2679,142 @@ Importante: hay ${fmtMoney(received)} registrados como recibidos. La anulación 
     }
   }
 
-  function downloadCouponPdf(coupon) {
+  async function downloadCouponPdf(coupon) {
+    // Refrescar el logo desde Supabase justo al emitir el cupón, no desde el fondo gráfico.
+    await loadLogoForPdf();
     if (!window.jspdf?.jsPDF) throw new Error("No se pudo cargar el generador de PDF.");
     const { jsPDF } = window.jspdf;
-    const doc = new jsPDF({ unit: "mm", format: "a5", compress: true });
+    const doc = new jsPDF({ unit: "mm", format: [210, 118.125], orientation: "landscape", compress: true });
     const w = doc.internal.pageSize.getWidth();
     const h = doc.internal.pageSize.getHeight();
-    const left = 13;
-    const right = w - 13;
-    const width = right - left;
-    const discount = coupon.discount_type === "percent" ? `${Number(coupon.discount_value)}% DE DESCUENTO` : `${pdfMoney(coupon.discount_value)} DE DESCUENTO`;
-    const customerName = coupon.audience === "individual"
-      ? (customersCache.find(customer => customer.id === coupon.assigned_customer_id)?.name || "Cliente asignado")
-      : "Cupón público";
+    const centerX = w / 2;
+    const safeCode = String(coupon.code || "BYTECH").trim().toUpperCase();
+    const amount = Number(coupon.discount_value || 0);
+    const discountValue = coupon.discount_type === "percent"
+      ? `${amount}%`
+      : `₡${String(Math.round(amount)).replace(/\B(?=(\d{3})+(?!\d))/g, " ")}`;
+    const assignedCustomer = coupon.audience === "individual"
+      ? customersCache.find(customer => customer.id === coupon.assigned_customer_id)?.name || "Cliente asignado"
+      : "";
     const productIds = Array.isArray(coupon.product_ids) ? coupon.product_ids : [];
-    const scopeLabel = productIds.length ? `${productIds.length} producto(s) seleccionado(s)` : "Todos los productos elegibles";
-    const used = couponUsageCounts.get(coupon.id) || 0;
-    const limit = Number(coupon.usage_limit || 0);
-    const remaining = Math.max(0, limit - used);
+    const isStackable = Boolean(coupon.allow_with_other_discounts);
 
-    doc.setFillColor(7, 11, 20); doc.rect(0, 0, w, h, "F");
-    doc.setFillColor(77, 163, 255); doc.rect(0, 0, w, 5, "F");
-    doc.setFillColor(128, 101, 255); doc.circle(w - 8, 24, 28, "F");
-    doc.setFillColor(16, 34, 57); doc.roundedRect(8, 13, w - 16, h - 25, 5, 5, "F");
+    let hasCustomFonts = false;
+    const fontPack = window.BytechPdfFonts;
+    if (fontPack?.regular && fontPack?.display) {
+      try {
+        doc.addFileToVFS("BytechSans-Regular.ttf", fontPack.regular);
+        doc.addFont("BytechSans-Regular.ttf", "BytechSans", "normal");
+        doc.addFileToVFS("BytechDisplay-ExtraBold.ttf", fontPack.display);
+        doc.addFont("BytechDisplay-ExtraBold.ttf", "BytechDisplay", "bold");
+        hasCustomFonts = true;
+      } catch (fontError) {
+        console.warn("No se pudo registrar la tipografía del cupón; se usará una fuente de respaldo.", fontError);
+      }
+    }
+    const setCouponFont = (weight = "normal") => {
+      if (hasCustomFonts) doc.setFont(weight === "bold" ? "BytechDisplay" : "BytechSans", weight);
+      else doc.setFont("helvetica", weight);
+    };
+    const addTrackedText = (text, x, y, options = {}) => {
+      if (typeof doc.setCharSpace === "function") doc.setCharSpace(options.charSpace ?? 0.45);
+      doc.text(text, x, y, options);
+      if (typeof doc.setCharSpace === "function") doc.setCharSpace(0);
+    };
 
-    addLogoToPdf(doc, left, 17, 54, 22);
-    doc.setFont("helvetica", "bold"); doc.setFontSize(7); doc.setTextColor(174, 197, 223);
-    doc.text("CUPÓN PROMOCIONAL", right, 22, { align: "right" });
-    doc.setFont("helvetica", "normal"); doc.setFontSize(6.2); doc.setTextColor(158, 190, 222);
-    doc.text("BYTECH STORE  ·  +506 6039 9665", right, 29, { align: "right" });
-    doc.setFont("helvetica", "bold"); doc.setFontSize(9); doc.setTextColor(248, 251, 255);
-    doc.text(String(coupon.code || "BYTECH"), w / 2, 57, { align: "center" });
-    doc.setDrawColor(77, 163, 255); doc.setLineWidth(.65); doc.roundedRect(17, 44, w - 34, 24, 3, 3, "S");
+    if (couponBackgroundDataUrl) {
+      doc.addImage(couponBackgroundDataUrl, "JPEG", 0, 0, w, h, undefined, "FAST");
+    } else {
+      doc.setFillColor(5, 8, 15);
+      doc.rect(0, 0, w, h, "F");
+      doc.setFillColor(18, 91, 166);
+      doc.rect(0, 0, w, 1.2, "F");
+    }
 
-    doc.setFont("helvetica", "bold");
-    const discountFontSize = discount.length > 25 ? 11 : discount.length > 19 ? 13 : 16;
-    doc.setFontSize(discountFontSize); doc.setTextColor(109, 194, 255);
-    const discountLines = doc.splitTextToSize(discount, width - 8).slice(0, 2);
-    const discountY = discountLines.length > 1 ? 81 : 85;
-    doc.text(discountLines, w / 2, discountY, { align: "center" });
-    doc.setFont("helvetica", "normal"); doc.setFontSize(7); doc.setTextColor(195, 211, 229);
-    doc.text("Usá este código al comprar en Bytech Store", w / 2, 94, { align: "center" });
+    // El logo nunca está incrustado en el fondo. Se carga desde Supabase para
+    // que los cupones nuevos siempre reflejen el logo vigente de la tienda.
+    addLogoToPdf(doc, 12, 8.5, 27, 14);
 
-    const cardY = 104;
-    doc.setFillColor(9, 23, 41); doc.setDrawColor(47, 76, 110); doc.roundedRect(left, cardY, width, 52, 3, 3, "FD");
-    const details = [
-      ["VIGENCIA", `${coupon.starts_on || "Desde ahora"} al ${coupon.expires_on || "—"}`],
-      ["USOS DISPONIBLES", `${remaining} de ${limit} totales · Máx. ${Number(coupon.per_customer_limit || 1)} por cliente`],
-      ["COMPRA MÍNIMA", pdfMoney(coupon.min_purchase_amount)],
-      ["APLICACIÓN", scopeLabel]
-    ];
-    let y = cardY + 9;
-    details.forEach(([label, value]) => {
-      doc.setFont("helvetica", "bold"); doc.setFontSize(5.8); doc.setTextColor(123, 153, 185);
-      doc.text(label, left + 5, y);
-      doc.setFont("helvetica", "normal"); doc.setFontSize(7); doc.setTextColor(239, 245, 251);
-      const lines = doc.splitTextToSize(String(value), width - 10).slice(0, 2);
-      doc.text(lines, left + 5, y + 4);
-      y += lines.length > 1 ? 11 : 9;
-    });
+    // Etiqueta superior para reforzar el aspecto de cupón premium.
+    doc.setFillColor(7, 24, 43);
+    doc.setDrawColor(67, 160, 255);
+    doc.setLineWidth(0.35);
+    doc.roundedRect(151, 9, 45, 9, 3, 3, "FD");
+    setCouponFont("bold");
+    doc.setFontSize(5.5);
+    doc.setTextColor(176, 218, 255);
+    addTrackedText("CUPÓN EXCLUSIVO", 173.5, 14.8, { align: "center", charSpace: 0.55 });
 
-    doc.setFont("helvetica", "bold"); doc.setFontSize(6.5); doc.setTextColor(143, 201, 255);
-    doc.text(coupon.audience === "individual" ? "CUPÓN PERSONAL" : "CUPÓN PÚBLICO", left, 166);
-    doc.setFont("helvetica", "normal"); doc.setFontSize(7); doc.setTextColor(227, 236, 247);
-    doc.text(doc.splitTextToSize(customerName, width).slice(0, 1), left, 172);
-    doc.setFontSize(6.2); doc.setTextColor(151, 170, 192);
-    const terms = "No acumulable con otros descuentos. Sujeto a disponibilidad, fecha de vencimiento y límites de uso. Se valida al registrar la compra.";
-    const termsLines = doc.splitTextToSize(terms, width).slice(0, 3);
-    doc.text(termsLines, left, 182);
-    doc.setDrawColor(52, 76, 105); doc.line(left, 195, right, 195);
-    doc.setFont("helvetica", "bold"); doc.setFontSize(6.5); doc.setTextColor(205, 220, 239);
-    doc.text("BYTECH STORE  ·  COSTA RICA", w / 2, 201, { align: "center" });
-    doc.save(`BYTECH-CUPON-${String(coupon.code).replace(/[^A-Z0-9_-]/gi, "-")}.pdf`);
+    setCouponFont("bold");
+    doc.setFontSize(8.2);
+    doc.setTextColor(230, 242, 255);
+    addTrackedText("UN BENEFICIO ESPECIAL PARA VOS", centerX, 29, { align: "center", charSpace: 0.7 });
+    doc.setDrawColor(47, 145, 246);
+    doc.setLineWidth(0.7);
+    doc.line(77, 34, 133, 34);
+
+    setCouponFont("bold");
+    let discountSize = coupon.discount_type === "percent" ? 39 : 34;
+    while (discountSize > 22) {
+      doc.setFontSize(discountSize);
+      if (doc.getTextWidth(discountValue) <= 145) break;
+      discountSize -= 1;
+    }
+    doc.setTextColor(8, 77, 150);
+    doc.text(discountValue, centerX + 0.35, 59.4, { align: "center" });
+    doc.setTextColor(107, 194, 255);
+    doc.text(discountValue, centerX, 58.8, { align: "center" });
+    setCouponFont("bold");
+    doc.setFontSize(7.6);
+    doc.setTextColor(244, 249, 255);
+    addTrackedText("DE DESCUENTO", centerX, 66, { align: "center", charSpace: 1.25 });
+
+    // Placa de código estilo ticket, con muescas laterales y tipografía de alto peso.
+    doc.setFillColor(5, 17, 31);
+    doc.setDrawColor(92, 180, 255);
+    doc.setLineWidth(0.5);
+    doc.roundedRect(56, 73, 98, 18, 2.8, 2.8, "FD");
+    doc.setFillColor(5, 17, 31);
+    doc.circle(56, 82, 2.2, "F");
+    doc.circle(154, 82, 2.2, "F");
+    setCouponFont("bold");
+    doc.setFontSize(5.2);
+    doc.setTextColor(131, 190, 244);
+    addTrackedText("CÓDIGO DE TU CUPÓN", centerX, 78, { align: "center", charSpace: 0.85 });
+    let codeSize = 12.2;
+    while (codeSize > 7.5) {
+      doc.setFontSize(codeSize);
+      if (doc.getTextWidth(safeCode) <= 84) break;
+      codeSize -= 0.5;
+    }
+    doc.setTextColor(248, 252, 255);
+    doc.text(safeCode, centerX, 87.2, { align: "center" });
+
+    setCouponFont("normal");
+    doc.setFontSize(6.1);
+    doc.setTextColor(221, 235, 250);
+    doc.text("Presentá este código al pagar tu compra", centerX, 98, { align: "center" });
+
+    const conditions = [];
+    if (coupon.expires_on) {
+      const match = String(coupon.expires_on).match(/^(\d{4})-(\d{2})-(\d{2})$/);
+      const dateLabel = match ? `${match[3]}/${match[2]}/${match[1]}` : String(coupon.expires_on);
+      conditions.push(`Válido hasta ${dateLabel}`);
+    }
+    if (Number(coupon.min_purchase_amount || 0) > 0) conditions.push(`Compra mínima ${pdfMoney(coupon.min_purchase_amount)}`);
+    if (productIds.length) conditions.push("En productos seleccionados");
+    if (assignedCustomer) conditions.push(`Para: ${assignedCustomer}`);
+    const conditionText = conditions.join("   ·   ") || "Válido según condiciones de la promoción";
+    doc.setFontSize(5.3);
+    doc.setTextColor(170, 198, 229);
+    const conditionLines = doc.splitTextToSize(conditionText, 175).slice(0, 2);
+    doc.text(conditionLines, centerX, conditionLines.length > 1 ? 104 : 105, { align: "center" });
+
+    doc.setFontSize(5.1);
+    doc.setTextColor(isStackable ? 105 : 145, isStackable ? 204 : 164, isStackable ? 255 : 188);
+    doc.text(isStackable ? "Acumulable con otros descuentos." : "No acumulable con otros descuentos.", centerX, 112, { align: "center" });
+
+    doc.save(`BYTECH-CUPON-${safeCode.replace(/[^A-Z0-9_-]/gi, "-")}.pdf`);
   }
 
   async function handleCouponAction(event) {
@@ -2669,7 +2823,7 @@ Importante: hay ${fmtMoney(received)} registrados como recibidos. La anulación 
     const coupon = couponsCache.find(row => row.id === button.dataset.couponId);
     if (!coupon) return;
     if (button.dataset.couponAction === "pdf") {
-      try { downloadCouponPdf(coupon); } catch (error) { setStatus(error.message || "No se pudo generar el PDF del cupón.", "error"); }
+      try { await downloadCouponPdf(coupon); } catch (error) { setStatus(error.message || "No se pudo generar el PDF del cupón.", "error"); }
       return;
     }
     setBusy(button, true, "Actualizando…");
@@ -2854,7 +3008,7 @@ Importante: hay ${fmtMoney(received)} registrados como recibidos. La anulación 
       await ensureAdmin();
       setConnection("Conectado a Supabase");
       setDefaultReportDates();
-      await Promise.all([loadProducts(), loadLogoForPdf(), loadCustomers()]);
+      await Promise.all([loadProducts(), loadLogoForPdf(), loadCustomers(), loadCouponBackgroundForPdf()]);
       renderCart();
       updateSummaryFields();
       await loadReportSales();

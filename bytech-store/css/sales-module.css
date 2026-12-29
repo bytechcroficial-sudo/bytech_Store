@@ -463,3 +463,10 @@
 
 /* V12.6.0 · las casillas del selector son compactas y no heredan el ancho de los campos de formulario. */
 .sales-field .sales-coupon-product-option input[type="checkbox"]{width:16px!important;min-width:16px!important;max-width:16px!important;height:16px!important;min-height:16px!important;padding:0!important;margin:2px 0 0!important;border-radius:4px!important;appearance:auto!important}
+
+/* Opción explícita para definir si un cupón se puede combinar con el descuento general. */
+.sales-coupon-stack-option{display:flex;align-items:flex-start;gap:11px;padding:12px 13px;border:1px solid rgba(77,163,255,.2);border-radius:11px;background:linear-gradient(120deg,rgba(77,163,255,.08),rgba(11,24,40,.55));cursor:pointer}
+.sales-coupon-stack-option>input{flex:0 0 17px;width:17px;height:17px;min-height:17px;margin:2px 0 0;accent-color:#4da3ff}
+.sales-coupon-stack-option>span{display:grid;gap:4px}
+.sales-coupon-stack-option strong{color:#dceeff;font-size:10px;font-weight:800}
+.sales-coupon-stack-option small{color:#8da5be;font-size:8px;line-height:1.45}

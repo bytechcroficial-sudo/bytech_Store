@@ -1,0 +1,41 @@
+BYTECH STORE · ACTUALIZACIÓN V12.6.1
+Cupones tipo tarjeta, ajuste de PDF y recarga completa tras emitir documentos
+
+CAMBIOS
+
+1. CUPONES PROMOCIONALES
+- El PDF pasa a formato horizontal tipo tarjeta, en proporción 16:9.
+- Usa el fondo oficial suministrado para Bytech, con el logo y los elementos gráficos originales.
+- Se simplifica el contenido: descuento destacado, código, instrucción breve y vigencia.
+- Solo se agregan condiciones cuando aplican: compra mínima, productos seleccionados o cliente asignado.
+- Se eliminan del cupón para el cliente los datos administrativos de límites y conteos de uso.
+
+2. RECIBOS Y PROFORMAS PDF
+- La tabla de productos omite la columna de descuentos cuando todos los artículos se venden sin descuento, dejando más espacio y lectura más clara.
+- Se mejora el tamaño de texto y el espaciado de la tabla y del resumen.
+- Se evita que el encabezado del detalle de productos quede aislado al final de una página.
+- La vigencia de la proforma y su aclaración legal se muestran en líneas distintas para evitar cruces de texto.
+- Se mantiene la identificación del documento como comprobante comercial/proforma; no se convierte en factura electrónica de Hacienda.
+
+3. LIMPIEZA Y ACTUALIZACIÓN DESPUÉS DE EMITIR
+- Al registrarse una venta, el formulario se limpia inmediatamente después de intentar emitir el PDF, antes del envío opcional del correo.
+- El botón de registrar permanece bloqueado mientras termina el proceso, para evitar registrar otra operación por accidente.
+- Después de guardar venta o proforma, se vuelven a consultar productos, clientes, facturas, reportes, proformas, apartados y cupones desde Supabase.
+- Se recalculan el carrito vacío y el resumen lateral, y se conservan los filtros de búsqueda de los listados.
+- Si alguna consulta falla, el documento guardado no se pierde y el mensaje indica que hay módulos pendientes de actualizar.
+
+INSTALACIÓN
+1. Reemplazá el contenido publicado por la carpeta completa bytech-store incluida en este ZIP.
+2. No se requiere migración SQL nueva.
+3. Abrí Facturar y Reportes y recargá con Ctrl + Shift + R.
+4. En Cupones, generá un PDF para comprobar que se cargue el fondo oficial. El archivo está en assets/bytech-coupon-background.jpg.
+
+VALIDACIONES REALIZADAS
+- node --check en todos los archivos JavaScript.
+- Revisión de IDs HTML duplicados.
+- Comprobación estática de los anchos de columnas de las tablas A4.
+- Comprobación de que venta y proforma limpian el formulario y actualizan los módulos después del guardado.
+- Integridad del ZIP verificada.
+
+ALCANCE
+La generación de PDF y la actualización del panel se validaron mediante revisión estática del código. No se ejecutó una venta real ni una proforma en tu proyecto Supabase, ni se envió un correo de prueba. Antes de usarlo con clientes, probá una venta sin descuento, una con cupón, una proforma y un apartado desde el navegador.

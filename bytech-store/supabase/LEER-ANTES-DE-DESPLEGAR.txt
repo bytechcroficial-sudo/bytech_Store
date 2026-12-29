@@ -34,3 +34,14 @@ La V12.5.8 añade validez máxima de 3 días y edición real de proformas, lími
 ACTUALIZACIÓN V12.5.9
 
 La V12.5.9 solo modifica el módulo web: reorganiza los PDF, mueve el historial de pagos de apartados a una segunda página, compacta el listado de facturas y agrega la exportación CSV de usos de cupones. No requiere SQL adicional si ya están aplicadas las migraciones V12.5.7 y V12.5.8.
+
+
+ACTUALIZACIÓN V12.6.3 — CUPONES ACUMULABLES
+
+Si ya tenés instalada la V12.5.7 y V12.5.8, ejecutá también:
+  upgrade_cupones_acumulables_v1263.sql
+
+Esta migración agrega la opción de acumulación por cupón y actualiza la función
+transaccional de ventas. Los cupones existentes quedan como no acumulables por
+defecto, conservando su comportamiento anterior. Después publicá los archivos
+actualizados y recargá Facturar y Reportes con Ctrl + Shift + R.

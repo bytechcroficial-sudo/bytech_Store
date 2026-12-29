@@ -10,7 +10,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="css/styles.css?v=20261224-facturacion-oficial">
-  <link rel="stylesheet" href="css/sales-module.css?v=20261228-comercial-v1260">
+  <link rel="stylesheet" href="css/sales-module.css?v=20261229-cupones-acumulables-v1263">
 </head>
 <body class="sales-module-body">
   <main class="sales-workspace">
@@ -256,6 +256,10 @@
             <div class="sales-fields-grid two"><label class="sales-field"><span>Aplicación</span><select id="couponScope"><option value="all">Todos los productos</option><option value="selected">Productos seleccionados</option></select></label><label class="sales-field"><span>Valor</span><input id="couponValue" type="number" min="0.01" step="0.01" required placeholder="10"></label></div>
             <div class="sales-field hidden" id="couponProductsWrap"><span class="sales-field-label">Productos incluidos</span><input id="couponProductSearch" type="search" autocomplete="off" placeholder="Buscar por nombre, marca o código…"><div class="sales-coupon-product-toolbar"><small id="couponProductsSummary" class="sales-inline-hint">0 productos seleccionados</small><div><button class="sales-text-button" type="button" id="selectVisibleCouponProducts">Marcar visibles</button><button class="sales-text-button" type="button" id="clearCouponProducts">Limpiar</button></div></div><div id="couponProductsList" class="sales-coupon-product-list" aria-describedby="couponProductsHint"></div><small id="couponProductsHint" class="sales-inline-hint">Buscá un producto y marcá la casilla. Podés filtrar sin perder los que ya seleccionaste.</small></div>
             <label class="sales-field"><span>Compra mínima (₡)</span><input id="couponMinPurchase" type="number" min="0" step="0.01" value="0"></label>
+            <label class="sales-coupon-stack-option" for="couponAllowWithOtherDiscounts">
+              <input id="couponAllowWithOtherDiscounts" type="checkbox">
+              <span><strong>Permitir acumular con otros descuentos</strong><small>Cuando esté marcado, podrá combinarse con promociones de catálogo, descuentos por artículo y descuento general de venta en los productos incluidos.</small></span>
+            </label>
             <div class="sales-fields-grid two"><label class="sales-field"><span>Válido desde</span><input id="couponStartsOn" type="date"></label><label class="sales-field"><span>Vence el (obligatorio)</span><input id="couponExpiresOn" type="date" required></label></div>
             <div class="sales-fields-grid two"><label class="sales-field"><span>Usos máximos totales</span><input id="couponUsageLimit" type="number" min="1" max="10000" step="1" value="100" required></label><label class="sales-field"><span>Usos máximos por cliente</span><input id="couponPerCustomerLimit" type="number" min="1" max="100" step="1" value="1" required></label></div>
             <small class="sales-inline-hint">Todos los cupones tienen fecha de vencimiento y límites finitos: hasta 10.000 usos totales y 100 por cliente. El PDF incluye sus condiciones.</small>
@@ -335,6 +339,7 @@
   <script src="https://cdn.jsdelivr.net/npm/jspdf-autotable@3.8.4/dist/jspdf.plugin.autotable.min.js"></script>
   <script src="js/config.js"></script>
   <script src="js/supabase-client.js"></script>
-  <script src="js/sales-official.js?v=20261228-comercial-v1260"></script>
+  <script src="js/pdf-fonts.js?v=20261229-tipografia-cupones-v1262"></script>
+  <script src="js/sales-official.js?v=20261229-cupones-acumulables-y-diseno-v1263"></script>
 </body>
 </html>

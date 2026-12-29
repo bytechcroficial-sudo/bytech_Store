@@ -1,0 +1,34 @@
+BYTECH STORE · ACTUALIZACIÓN V12.6.2
+Tipografía premium para cupones y resumen de factura simplificado
+
+CAMBIOS
+
+1. CUPONES PROMOCIONALES
+- Se conserva el fondo oficial 16:9 de Bytech.
+- Se incorpora tipografía Noto Sans propia, incrustada en el proyecto para que el PDF se vea igual aunque no haya conexión a Google Fonts.
+- El valor del descuento tiene una jerarquía más fuerte, con etiqueta secundaria y mejor contraste.
+- El código se presenta en una placa clara de alto contraste, fácil de leer y mostrar desde el teléfono.
+- La vigencia, compra mínima, productos seleccionados o cliente asignado aparecen en una línea secundaria compacta, solo cuando aplican.
+
+2. FACTURAS Y PROFORMAS
+- Se elimina el exceso de subtotales intermedios del resumen.
+- Ahora se muestra únicamente Monto, las líneas de descuentos que correspondan, Envío cuando aplica y TOTAL.
+- Se mantienen los cálculos originales: solo se modifica la presentación del resumen.
+- Se reducen las líneas de cuadrícula para una lectura más limpia.
+
+INSTALACIÓN
+1. Reemplazá el contenido publicado por la carpeta bytech-store completa incluida en este ZIP.
+2. No requiere migración SQL.
+3. Recargá Facturar y Reportes con Ctrl + Shift + R.
+4. Generá un cupón de prueba y una factura con descuentos para revisar el PDF.
+
+ARCHIVOS MODIFICADOS / NUEVOS
+- js/sales-official.js
+- js/pdf-fonts.js (tipografías incrustadas, subset para PDF)
+- facturar-reportes.html (versiones de caché actualizadas)
+
+VALIDACIÓN
+- Sintaxis JavaScript verificada con node --check.
+- Se comprobó la ausencia de subtotales netos/brutos duplicados en el resumen.
+- Se comprobó que la suma del resumen corresponde al total: monto menos descuentos más envío, si aplica.
+- No se ejecutó una venta real ni se conectó a Supabase en este entorno.
